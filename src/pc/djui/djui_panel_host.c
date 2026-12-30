@@ -6,7 +6,6 @@
 #include "djui_panel_host_settings.h"
 #include "djui_panel_host_save.h"
 #include "djui_panel_host_message.h"
-#include "djui_panel_rules.h"
 #include "game/save_file.h"
 #include "pc/network/network.h"
 #include "pc/utils/misc.h"
@@ -15,17 +14,25 @@
 
 static struct DjuiRect* sRectPort = NULL;
 static struct DjuiInputbox* sInputboxPort = NULL;
-#ifdef COOPNET
-static struct DjuiRect* sRectPassword = NULL;
-static struct DjuiInputbox* sInputboxPassword = NULL;
+static struct DjuiText* sTextInvite = NULL; // P2P phase 6
 
-static void djui_panel_host_network_system_change(UNUSED struct DjuiBase* base) {
-    djui_base_set_visible(&sRectPort->base, (configNetworkSystem == NS_SOCKET));
-    djui_base_set_visible(&sRectPassword->base, (configNetworkSystem == NS_COOPNET));
-    djui_base_set_enabled(&sInputboxPort->base, (configNetworkSystem == NS_SOCKET));
-    djui_base_set_enabled(&sInputboxPassword->base, (configNetworkSystem == NS_COOPNET));
+// P2P phase 6: строка инвайта "p2p:<публичный IP>:<порт>" под полем порта.
+static void djui_panel_host_invite_text_set(void) {
+    if (sTextInvite == NULL) { return; }
+    char buffer[192] = { 0 };
+    if (gNetworkType == NT_SERVER && gNetworkSystem != NULL) {
+        char secret[128] = { 0 };
+        gNetworkSystem->get_lobby_secret(secret, sizeof(secret));
+        snprintf(buffer, sizeof(buffer), DLANG(HOST, INVITE), secret);
+    } else if (configP2pPublicIp[0]) {
+        char invite[128] = { 0 };
+        snprintf(invite, sizeof(invite), "p2p:%s:%u", configP2pPublicIp, configP2pPort ? configP2pPort : DEFAULT_PORT);
+        snprintf(buffer, sizeof(buffer), DLANG(HOST, INVITE), invite);
+    } else {
+        snprintf(buffer, sizeof(buffer), DLANG(HOST, INVITE_HINT), configP2pPort ? configP2pPort : DEFAULT_PORT);
+    }
+    djui_text_set_text(sTextInvite, buffer);
 }
-#endif
 
 static bool djui_panel_host_port_valid(void) {
     char* buffer = sInputboxPort->buffer;
@@ -52,16 +59,8 @@ static void djui_panel_host_port_text_change(struct DjuiBase* caller) {
     } else {
         djui_inputbox_set_text_color(sInputboxPort, 255, 0, 0, 255);
     }
+    djui_panel_host_invite_text_set();
 }
-
-#ifdef COOPNET
-static void djui_panel_host_password_text_change(UNUSED struct DjuiBase* caller) {
-    snprintf(configPassword, 64, "%s", sInputboxPassword->buffer);
-    if (strlen(sInputboxPassword->buffer) >= 64) {
-        djui_inputbox_set_text(sInputboxPassword, configPassword);
-    }
-}
-#endif
 
 extern void djui_panel_do_host(bool reconnecting, bool playSound);
 static void djui_panel_host_do_host(struct DjuiBase* caller) {
@@ -76,11 +75,11 @@ static void djui_panel_host_do_host(struct DjuiBase* caller) {
         return;
     }
 
-    configHostPort = atoi(sInputboxPort->buffer);
+    configP2pPort = atoi(sInputboxPort->buffer);
 
     if (gNetworkType == NT_SERVER) {
         network_rehost_begin();
-    } else if (configNetworkSystem == NS_COOPNET || configAmountOfPlayers == 1 || configHideSocketWarning) {
+    } else if (configAmountOfPlayers == 1 || configHideNatWarning) {
         network_reset_reconnect_and_rehost();
         djui_panel_do_host(false, true);
     } else {
@@ -95,19 +94,10 @@ void djui_panel_host_create(struct DjuiBase* caller) {
         false);
     struct DjuiBase* body = djui_three_panel_get_body(panel);
     {
-        #ifdef COOPNET
-        char* nChoices[] = { DLANG(HOST, DIRECT_CONNECTION), DLANG(HOST, COOPNET) };
-        struct DjuiSelectionbox* selectionbox1 = djui_selectionbox_create(body, DLANG(HOST, NETWORK_SYSTEM), nChoices, 2, &configNetworkSystem, djui_panel_host_network_system_change);
-        if (gNetworkType == NT_SERVER) {
-            djui_base_set_enabled(&selectionbox1->base, false);
-        }
-        #endif
-
-        struct DjuiRect* rect1 = djui_rect_container_create(body, 32);
+        struct DjuiRect* rect1 = djui_rect_container_create(body, 64); // порт + инвайт (фаза 6)
         {
             sRectPort = djui_rect_container_create(&rect1->base, 32);
             djui_base_set_location(&sRectPort->base, 0, 0);
-            djui_base_set_visible(&sRectPort->base, (configNetworkSystem == NS_SOCKET));
             {
                 struct DjuiText* text1 = djui_text_create(&sRectPort->base, DLANG(HOST, PORT));
                 djui_base_set_size_type(&text1->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
@@ -124,45 +114,21 @@ void djui_panel_host_create(struct DjuiBase* caller) {
                 djui_base_set_size(&sInputboxPort->base, 0.45f, 32);
                 djui_base_set_alignment(&sInputboxPort->base, DJUI_HALIGN_RIGHT, DJUI_VALIGN_TOP);
                 char portString[32] = { 0 };
-                snprintf(portString, 32, "%d", configHostPort);
+                snprintf(portString, 32, "%d", configP2pPort);
                 djui_inputbox_set_text(sInputboxPort, portString);
                 djui_interactable_hook_value_change(&sInputboxPort->base, djui_panel_host_port_text_change);
                 if (gNetworkType == NT_SERVER) {
                     djui_base_set_enabled(&sInputboxPort->base, false);
-                } else {
-                    djui_base_set_enabled(&sInputboxPort->base, (configNetworkSystem == NS_SOCKET));
                 }
             }
-#ifdef COOPNET
-            sRectPassword = djui_rect_container_create(&rect1->base, 32);
-            djui_base_set_location(&sRectPassword->base, 0, 0);
-            djui_base_set_visible(&sRectPassword->base, (configNetworkSystem == NS_COOPNET));
-            {
-                struct DjuiText* text1 = djui_text_create(&sRectPassword->base, DLANG(HOST, PASSWORD));
-                djui_base_set_size_type(&text1->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
-                djui_base_set_color(&text1->base, 220, 220, 220, 255);
-                djui_base_set_size(&text1->base, 0.585f, 64);
-                djui_base_set_alignment(&text1->base, DJUI_HALIGN_LEFT, DJUI_VALIGN_TOP);
-                if (gNetworkType == NT_SERVER) {
-                    djui_base_set_enabled(&text1->base, false);
-                }
-
-                sInputboxPassword = djui_inputbox_create(&sRectPassword->base, 32);
-                sInputboxPassword->passwordChar[0] = '#';
-                djui_base_set_size_type(&sInputboxPassword->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
-                djui_base_set_size(&sInputboxPassword->base, 0.45f, 32);
-                djui_base_set_alignment(&sInputboxPassword->base, DJUI_HALIGN_RIGHT, DJUI_VALIGN_TOP);
-                char portPassword[64] = { 0 };
-                snprintf(portPassword, 64, "%s", configPassword);
-                djui_inputbox_set_text(sInputboxPassword, portPassword);
-                djui_interactable_hook_value_change(&sInputboxPassword->base, djui_panel_host_password_text_change);
-                if (gNetworkType == NT_SERVER) {
-                    djui_base_set_enabled(&sInputboxPassword->base, false);
-                } else {
-                    djui_base_set_enabled(&sInputboxPassword->base, (configNetworkSystem == NS_COOPNET));
-                }
-            }
-#endif
+            // P2P phase 6: строка инвайта под полем порта
+            sTextInvite = djui_text_create(&rect1->base, "");
+            djui_base_set_size_type(&sTextInvite->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
+            djui_base_set_size(&sTextInvite->base, 1.0f, 32);
+            djui_base_set_location(&sTextInvite->base, 0, 32);
+            djui_base_set_alignment(&sTextInvite->base, DJUI_HALIGN_LEFT, DJUI_VALIGN_TOP);
+            djui_base_set_color(&sTextInvite->base, 180, 180, 180, 255);
+            djui_panel_host_invite_text_set();
         }
 
         struct DjuiRect* rect2 = djui_rect_container_create(body, 32);

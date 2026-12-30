@@ -222,11 +222,7 @@ void network_player_update(void) {
         if (!np->connected && i > 0) { continue; }
 
         float elapsed = (clock_elapsed() - np->lastReceived);
-#ifdef DEVELOPMENT
-        if (elapsed > NETWORK_PLAYER_TIMEOUT && (gNetworkSystem != &gNetworkSystemSocket)) {
-#else
-        if (elapsed > NETWORK_PLAYER_TIMEOUT) {
-#endif
+        if (elapsed > NETWORK_PLAYER_TIMEOUT) { // P2P phase 6: socket-исключение мертво
             LOG_INFO("dropping player %d", i);
             network_player_disconnected(np->globalIndex);
             continue;

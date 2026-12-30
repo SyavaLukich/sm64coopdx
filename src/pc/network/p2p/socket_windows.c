@@ -1,5 +1,5 @@
 #ifdef WINSOCK
-#include "socket_windows.h"
+#include "../socket/socket_windows.h" // moved here in P2P phase 6; header stays until phase 7
 #include <stdio.h>
 #include "pc/debuglog.h"
 

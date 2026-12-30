@@ -10,7 +10,8 @@
 #define DEFAULT_PORT 7777
 
 /* Поля, нужные p2p-транспорту (фаза 2); в игре — настоящие extern'ы. */
-extern unsigned int configHostPort;
+extern unsigned int configP2pPort;
+extern char         configP2pPublicIp[MAX_CONFIG_STRING];
 extern char         configJoinIp[MAX_CONFIG_STRING];
 extern unsigned int configJoinPort;
 

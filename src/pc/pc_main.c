@@ -36,7 +36,6 @@
 #include "pc/lua/utils/smlua_audio_utils.h"
 
 #include "pc/network/version.h"
-#include "pc/network/socket/socket.h"
 #include "pc/network/network_player.h"
 #include "pc/update_checker.h"
 #include "pc/djui/djui.h"
@@ -583,20 +582,22 @@ int main(int argc, char *argv[]) {
         djui_open_update_panel();
     }
 
-    // initialize network
+    // initialize network (P2P is the only transport since phase 6)
     if (gCLIOpts.network == NT_CLIENT) {
-        network_set_system(gCLIOpts.p2p ? NS_P2P : NS_SOCKET);
+        network_set_system(NS_P2P);
         snprintf(gGetHostName, MAX_CONFIG_STRING, "%s", gCLIOpts.joinIp);
         snprintf(configJoinIp, MAX_CONFIG_STRING, "%s", gCLIOpts.joinIp);
         configJoinPort = gCLIOpts.networkPort;
+        if (gCLIOpts.p2pPublicIp[0]) {
+            snprintf(configP2pPublicIp, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pPublicIp);
+        }
         network_init(NT_CLIENT, false);
-    } else if (gCLIOpts.network == NT_SERVER || gCLIOpts.coopnet) {
-        if (gCLIOpts.network == NT_SERVER) {
-            configNetworkSystem = gCLIOpts.p2p ? NS_P2P : NS_SOCKET;
-            configHostPort = gCLIOpts.networkPort;
-        } else {
-            configNetworkSystem = NS_COOPNET;
-            snprintf(configPassword, MAX_CONFIG_STRING, "%s", gCLIOpts.coopnetPassword);
+    } else if (gCLIOpts.network == NT_SERVER) {
+        if (gCLIOpts.networkPort != 0) {
+            configP2pPort = gCLIOpts.networkPort;
+        }
+        if (gCLIOpts.p2pPublicIp[0]) {
+            snprintf(configP2pPublicIp, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pPublicIp);
         }
 
         // horrible, hacky fix for mods that access marioObj straight away

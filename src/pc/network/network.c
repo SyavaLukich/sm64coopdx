@@ -1,6 +1,5 @@
-#include "socket/socket.h"
-#include "coopnet/coopnet.h"
 #include "p2p/p2p.h"
+#include "socket/socket.h" // platform socket types only (SOCKET_ERROR); transport itself is gone in phase 6
 #include <stdio.h>
 #include "network.h"
 #include "object_fields.h"
@@ -54,7 +53,7 @@ extern s16 sCurrPlayMode;
 extern s16 gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex;
 
 enum NetworkType gNetworkType = NT_NONE;
-struct NetworkSystem* gNetworkSystem = &gNetworkSystemSocket;
+struct NetworkSystem* gNetworkSystem = &gNetworkSystemP2p; // P2P phase 6: only transport
 
 #define LOADING_LEVEL_THRESHOLD 10
 #define MAX_PACKETS_PER_SECOND_PER_PLAYER ((u16)100)
@@ -74,7 +73,7 @@ u8 gDebugPacketOnBuffer = 0;
 u32 gNetworkStartupTimer = 0;
 u32 sNetworkReconnectTimer = 0;
 u32 sNetworkRehostTimer = 0;
-enum NetworkSystemType sNetworkReconnectType = NS_SOCKET;
+enum NetworkSystemType sNetworkReconnectType = NS_P2P;
 
 struct ServerSettings gServerSettings = {
     .playerInteractions = PLAYER_INTERACTIONS_SOLID,
@@ -99,14 +98,12 @@ struct NametagsSettings gNametagsSettings = {
 void network_set_system(enum NetworkSystemType nsType) {
     network_forget_all_reliable();
 
-    switch (nsType) {
-        case NS_SOCKET:  gNetworkSystem = &gNetworkSystemSocket; break;
-#ifdef COOPNET
-        case NS_COOPNET: gNetworkSystem = &gNetworkSystemCoopNet; break;
-#endif
-        case NS_P2P:     gNetworkSystem = &gNetworkSystemP2p; break;
-        default: gNetworkSystem = &gNetworkSystemSocket; LOG_ERROR("Unknown network system: %d", nsType); break;
+    // P2P phase 6: NS_P2P is the only transport left in the build
+    // (NS_SOCKET/NS_COOPNET enum values go away in phase 7).
+    if (nsType != NS_P2P) {
+        LOG_ERROR("Unknown network system: %d (only NS_P2P remains)", nsType);
     }
+    gNetworkSystem = &gNetworkSystemP2p;
 }
 
 bool network_init(enum NetworkType inNetworkType, bool reconnecting) {

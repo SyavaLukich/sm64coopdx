@@ -3,7 +3,7 @@
 #include "djui_panel_main.h"
 #include "djui_panel_language.h"
 #include "djui_panel_pause.h"
-#include "djui_panel_join.h"
+#include "djui_panel_join_direct.h"
 #include "djui_panel_join_message.h"
 #include "djui_panel_confirm.h"
 #include "djui_ctx_display.h"
@@ -149,7 +149,7 @@ void djui_connect_menu_open(void) {
     djui_panel_shutdown();
     gDjuiInMainMenu = true;
     djui_panel_main_create(NULL);
-    djui_panel_join_create(NULL);
+    djui_panel_join_direct_create(NULL); // P2P phase 6
     djui_panel_join_message_create(NULL);
 }
 

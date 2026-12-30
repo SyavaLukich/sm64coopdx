@@ -42,6 +42,11 @@ static u8 sHostLocalIndex = UNKNOWN_LOCAL_INDEX;
 static u64 sSessionToken = 0;
 static u32 sPunchTimer = 0;
 static bool sPunchWarned = false;
+/* P2P phase 6: публичный endpoint хоста для инвайтов (Discord/панель хоста). */
+static u16 sBoundPort = 0;
+static char sSelfIp[64] = { 0 };
+/* Раньше жило в socket.c; socket-транспорт исключён из сборки в фазе 6. */
+char gGetHostName[MAX_CONFIG_STRING] = "";
 
 #define P2P_PUNCH_INTERVAL_FRAMES 30 /* ~0.5 с при 60 fps */
 #define P2P_PUNCH_WARN_FRAMES (30 * 10) /* popup после ~10 с безуспешного punch'а */
@@ -212,6 +217,31 @@ static int p2p_socket_send(SOCKET socket, const struct sockaddr_in6* addr, const
     return rc;
 }
 
+/* Определить основной исходящий IP через UDP-connect трюк: connect()
+ * на UDP не отправляет пакетов, getsockname показывает локальный IP. */
+static void p2p_detect_self_ip(void) {
+    sSelfIp[0] = '\0';
+    SOCKET probe = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (probe == INVALID_SOCKET) { return; }
+
+    struct sockaddr_in probeAddr = { 0 };
+    probeAddr.sin_family = AF_INET;
+    probeAddr.sin_port = htons(80);
+    inet_pton(AF_INET, "8.8.8.8", &probeAddr.sin_addr);
+    if (connect(probe, (SOCKADDR*)&probeAddr, sizeof(probeAddr)) == 0) {
+        struct sockaddr_in localAddr = { 0 };
+#if defined(_WIN32)
+        int localLen = sizeof(localAddr);
+#else
+        socklen_t localLen = sizeof(localAddr);
+#endif
+        if (getsockname(probe, (SOCKADDR*)&localAddr, &localLen) == 0) {
+            inet_ntop(AF_INET, &localAddr.sin_addr, sSelfIp, sizeof(sSelfIp));
+        }
+    }
+    socket_shutdown(probe);
+}
+
 /* --- NetworkSystem callbacks --- */
 
 static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnecting) {
@@ -224,8 +254,10 @@ static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnec
     sSessionToken = 0;
     sPunchTimer = 0;
     sPunchWarned = false;
+    sBoundPort = 0;
+    sSelfIp[0] = '\0';
 
-    unsigned int port = (networkType == NT_CLIENT) ? configJoinPort : configHostPort;
+    unsigned int port = (networkType == NT_CLIENT) ? configJoinPort : configP2pPort;
     if (port == 0) { port = DEFAULT_PORT; }
 
     sSocket = socket_initialize();
@@ -246,6 +278,9 @@ static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnec
             return false;
         }
         LOG_INFO("p2p: bound to port %u", port);
+        sBoundPort = (u16)port;
+        p2p_detect_self_ip();
+        if (sSelfIp[0]) { LOG_INFO("p2p: self endpoint %s:%u", sSelfIp, port); }
 
         /* хост — авторитет сессии: его токен пиры выучат из PUNCH_ACK/JOIN */
         p2p_generate_session_token();
@@ -485,11 +520,23 @@ static int ns_p2p_send(u8 localIndex, void* address, u8* data, u16 dataLength) {
 }
 
 static void ns_p2p_get_lobby_id(char* destination, u32 destLength) {
-    snprintf(destination, destLength, "%s", ""); // TODO: фаза 6 (UI/конфиг)
+    snprintf(destination, destLength, "%s", "p2p");
 }
 
 static void ns_p2p_get_lobby_secret(char* destination, u32 destLength) {
-    snprintf(destination, destLength, "%s", ""); // TODO: фаза 6 (UI/конфиг)
+    // P2P phase 6: инвайт — "p2p:<ip>:<port>" (парсится в discord_activity.c).
+    // Хост: публичный IP из конфига или определённый LAN-IP; клиент:
+    // endpoint хоста, к которому подключён.
+    if (gNetworkType == NT_SERVER) {
+        const char* ip = configP2pPublicIp[0] ? configP2pPublicIp : sSelfIp;
+        unsigned int port = sBoundPort ? sBoundPort : configP2pPort;
+        if (port == 0) { port = DEFAULT_PORT; }
+        snprintf(destination, destLength, "p2p:%s:%u", ip, port);
+    } else if (gNetworkType == NT_CLIENT) {
+        snprintf(destination, destLength, "p2p:%s:%u", configJoinIp, configJoinPort ? configJoinPort : DEFAULT_PORT);
+    } else {
+        snprintf(destination, destLength, "%s", "");
+    }
 }
 
 static void ns_p2p_shutdown(UNUSED bool reconnecting) {

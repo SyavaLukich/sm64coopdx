@@ -5,15 +5,15 @@
 #include "pc/debuglog.h"
 #include "pc/utils/misc.h"
 #include "pc/djui/djui_panel_join_message.h"
-#ifdef COOPNET
-#include "pc/network/coopnet/coopnet.h"
-#endif
+#include "pc/configfile.h"
+#include "pc/network/network.h"
+#include <string.h>
 
 extern struct DiscordApplication app;
 struct DiscordActivity sCurActivity = { 0 };
 static int sQueuedLobby = 0;
-static uint64_t sQueuedLobbyId = 0;
-static char sQueuedLobbyPassword[64] = "";
+static char sQueuedJoinIp[128] = "";
+static unsigned int sQueuedJoinPort = 0;
 
 static void on_activity_update_callback(UNUSED void* data, enum EDiscordResult result) {
     LOG_INFO("> on_activity_update_callback returned %d", result);
@@ -22,33 +22,36 @@ static void on_activity_update_callback(UNUSED void* data, enum EDiscordResult r
 
 static void on_activity_join(UNUSED void* data, const char* secret) {
     LOG_INFO("> on_activity_join, secret: %s", secret);
-    char *token;
 
-    // extract lobby type
-    token = strtok((char*)secret, ":");
-    if (strcmp(token, "coopnet") != 0) {
-        LOG_ERROR("Tried to join unrecognized lobby type: %s", token);
+    // P2P phase 6: инвайт — "p2p:<ip>:<port>" (ip может быть в [ipv6]-скобках,
+    // поэтому порт отделяем от правого края, а не strtok'ом по ':').
+    if (secret == NULL || strncmp(secret, "p2p:", 4) != 0) {
+        LOG_ERROR("Tried to join unrecognized lobby type");
+        return;
+    }
+    const char* ipStart = secret + 4;
+    const char* sep = strrchr(ipStart, ':');
+    if (sep == NULL || sep == ipStart) {
+        LOG_ERROR("Malformed p2p invite: %s", secret);
+        return;
+    }
+    char* end = NULL;
+    long port = strtol(sep + 1, &end, 10);
+    if (end == sep + 1 || *end != '\0' || port <= 0 || port > 65535) {
+        LOG_ERROR("Malformed p2p invite port: %s", secret);
         return;
     }
 
-#ifdef COOPNET
-    // extract lobby ID
-    token = strtok(NULL, ":");
-    char* end;
-    u64 lobbyId = strtoull(token, &end, 10);
-
-    // extract lobby password
-    token = strtok(NULL, ":");
-    if (token == NULL) { token = ""; }
-
-    // join
+    // join (исполнение отложено на пару кадров через sQueuedLobby)
     if (gNetworkType != NT_NONE) {
         network_shutdown(true, false, false, false);
     }
-    sQueuedLobbyId = lobbyId;
-    snprintf(sQueuedLobbyPassword, 64, "%s", token);
+    size_t ipLen = (size_t)(sep - ipStart);
+    if (ipLen >= sizeof(sQueuedJoinIp)) { ipLen = sizeof(sQueuedJoinIp) - 1; }
+    memcpy(sQueuedJoinIp, ipStart, ipLen);
+    sQueuedJoinIp[ipLen] = '\0';
+    sQueuedJoinPort = (unsigned int)port;
     sQueuedLobby = 2;
-#endif
 }
 
 UNUSED static void on_activity_join_request_callback(UNUSED void* data, enum EDiscordResult result) {
@@ -141,18 +144,18 @@ void discord_activity_update(void) {
 }
 
 void discord_activity_update_check(void) {
-#ifdef COOPNET
+    // P2P phase 6: отложенный джойн по Discord-инвайту "p2p:IP:PORT"
     if (sQueuedLobby > 0) {
         if (--sQueuedLobby == 0) {
-            gCoopNetDesiredLobby = sQueuedLobbyId;
-            snprintf(gCoopNetPassword, 64, "%s", sQueuedLobbyPassword);
+            snprintf(gGetHostName, MAX_CONFIG_STRING, "%s", sQueuedJoinIp);
+            snprintf(configJoinIp, MAX_CONFIG_STRING, "%s", sQueuedJoinIp);
+            configJoinPort = sQueuedJoinPort;
             network_reset_reconnect_and_rehost();
-            network_set_system(NS_COOPNET);
+            network_set_system(NS_P2P);
             network_init(NT_CLIENT, false);
             djui_panel_join_message_create(NULL);
         }
     }
-#endif
 
     if (gNetworkType == NT_NONE) { return; }
     bool shouldUpdate = false;

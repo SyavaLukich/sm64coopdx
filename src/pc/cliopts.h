@@ -31,9 +31,7 @@ struct CLIOptions {
     bool hideLoadingScreen;
     bool skipUpdateCheck;
     bool noDiscord;
-    bool coopnet;
-    char coopnetPassword[MAX_CONFIG_STRING];
-    bool p2p;
+    char p2pPublicIp[IP_MAX_LEN];
     bool disableMods;
     int enabledModsCount;
     char** enableMods;

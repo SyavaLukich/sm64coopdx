@@ -23,12 +23,8 @@ void djui_panel_do_host(bool reconnecting, bool playSound) {
     gCurrSaveFileNum = configHostSaveSlot;
     update_all_mario_stars();
 
-#ifndef COOPNET
-    if (configNetworkSystem == NS_COOPNET) { configNetworkSystem = NS_SOCKET; }
-#endif
-    if (configNetworkSystem == NS_COOPNET && configAmountOfPlayers == 1) { configNetworkSystem = NS_SOCKET; }
-    if (configNetworkSystem >= NS_MAX) { configNetworkSystem = NS_MAX; }
-    network_set_system(configNetworkSystem);
+    // P2P phase 6: единственный транспорт
+    network_set_system(NS_P2P);
 
     network_init(NT_SERVER, reconnecting);
     djui_panel_modlist_create(NULL);
@@ -44,7 +40,7 @@ void djui_panel_do_host(bool reconnecting, bool playSound) {
 }
 
 void djui_panel_host_message_do_host(UNUSED struct DjuiBase* caller) {
-    if (hideMessage) { configHideSocketWarning = true; }
+    if (hideMessage) { configHideNatWarning = true; }
     network_reset_reconnect_and_rehost();
     djui_panel_do_host(false, true);
 }
@@ -55,7 +51,7 @@ void djui_panel_host_message_create(struct DjuiBase* caller) {
 
     f32 warningLines = 8;
     warningMessage = calloc(512, sizeof(char));
-    snprintf(warningMessage, 512, DLANG(HOST_MESSAGE, WARN_SOCKET), configHostPort);
+    snprintf(warningMessage, 512, DLANG(HOST_MESSAGE, WARN_P2P_NAT), configP2pPort);
 
     f32 textHeight = 32 * 0.8125f * warningLines + 8;
 
@@ -68,7 +64,7 @@ void djui_panel_host_message_create(struct DjuiBase* caller) {
         djui_base_set_color(&text1->base, 220, 220, 220, 255);
         djui_text_set_drop_shadow(text1, 64, 64, 64, 100);
 
-        struct DjuiCheckbox* chkHide = djui_checkbox_create(body, DLANG(HOST_MESSAGE, WARN_SOCKET_HIDE), &hideMessage, NULL);
+        struct DjuiCheckbox* chkHide = djui_checkbox_create(body, DLANG(HOST_MESSAGE, WARN_P2P_NAT_HIDE), &hideMessage, NULL);
 
         struct DjuiRect* rect1 = djui_rect_container_create(body, 64);
         {

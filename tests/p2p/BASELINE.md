@@ -420,3 +420,82 @@ peer↔peer трафик на NS_P2P работает только после pu
   по-прежнему работает через синхронный sRxAddr-контекст (ACK
   генерируется при приёме того же пакета) — осознанная хрупкость,
   не регрессия фазы 5.
+
+## Фаза 6. UI / конфиг / CLI: только P2P (выполнена)
+
+- **Makefile без CoopNet:** флаг `COOPNET` и вся его машинерия удалены
+  (линковка `lib/coopnet/*`, `-DCOOPNET`, include-директория, mac-copy,
+  RK3588-строка). `src/pc/network/socket` и `src/pc/network/coopnet`
+  исключены из `SRC_DIRS` — транспорты ещё в дереве, но не в сборке
+  (удаление файлов — фаза 7). Сборка теперь одна конфигурация;
+  аргумент `COOPNET=...` для make стал безвредным no-op.
+- **Платформенный сокет переехал:** `socket_linux.c`/`socket_windows.c`
+  перенесены в `src/pc/network/p2p/` (P2P-транспорт на них опирается);
+  заголовки `socket_linux.h`/`socket_windows.h`/`socket.h` пока остались
+  в `socket/` (финальная чистка — фаза 7). Определение `gGetHostName`
+  переехало из `socket.c` в `p2p.c`, декларация — из `socket.h` в
+  `network.h`. `network.c` по-прежнему инклудит `socket/socket.h`
+  только ради платформенного `SOCKET_ERROR`.
+- **network.c:** `gNetworkSystem` по умолчанию — P2P;
+  `network_set_system` принимает только `NS_P2P` (прочие — лог ошибки).
+  Enum-значения `NS_SOCKET`/`NS_COOPNET` остаются до фазы 7.
+- **Конфиг:** удалены `configNetworkSystem`, `configCoopNetIp/Port`,
+  `configPassword`, `configDestId`, `configRulesVersion` и их ключи;
+  добавлены `configP2pPort` (`p2p_port`, заменяет `configHostPort` —
+  его ключ `coop_host_port` остался в старых конфигах и игнорируется)
+  и `configP2pPublicIp` (`p2p_public_ip`). `configHideSocketWarning`
+  переименован в `configHideNatWarning` (`hide_nat_warning`).
+  Старые ключи в конфиге не роняют загрузку (парсер печатает
+  `unknown option` и пропускает).
+- **CLI:** удалены `--server/--client/--coopnet/--p2p` (последний —
+  фазовый модификатор). Новые: `--p2p-host [PORT]`,
+  `--p2p-join IP [PORT]` (принимает и полный инвайт `p2p:IP:PORT`),
+  `--p2p-public-ip IP`. `pc_main.c` переписан под них.
+- **UI хоста:** убраны выбор системы (Socket/CoopNet) и поле пароля;
+  осталось поле порта (`configP2pPort`) + строка инвайта
+  `p2p:<публичный IP>:<порт>` под ним (обновляется при правке порта;
+  без `p2p_public_ip` показывает подсказку с портом).
+  Предупреждение при хосте >1 игрока — `WARN_P2P_NAT` (файрвол +
+  проброс UDP) вместо `WARN_SOCKET`; чекбокс «не показывать снова» —
+  `configHideNatWarning`. Dev-mode чекбокс в host settings больше не
+  гейтится системой (гейт — `network_allow_mod_dev_mode`, фаза 5).
+- **UI джойна:** удалены панели `djui_panel_join` (выбор системы),
+  `djui_panel_join_lobbies`, `djui_panel_join_private`,
+  `djui_lobby_entry` и осиротевшая `djui_panel_rules`
+  (отклонение от списка файлов плана: без лобби-панели у неё не было
+  вызывающих). Главная кнопка JOIN и `djui_connect_menu_open` ведут
+  сразу в direct-join: `network_set_system(NS_P2P)`, парсер принимает
+  префикс `p2p:` у инвайта.
+- **Discord-инвайты:** `get_lobby_id` P2P возвращает `"p2p"`,
+  `get_lobby_secret` — `"p2p:<ip>:<port>"` (хост: `p2p_public_ip` или
+  определённый LAN-IP через UDP-connect детект при bind; клиент:
+  endpoint хоста). `discord_activity.c`: парс инвайта от правого края
+  (работает и с `[ipv6]:port`), отложенный джойн по нему; CoopNet-ветки
+  удалены.
+- **Lang (EN/RU):** новые ключи `HOST.INVITE/INVITE_HINT`,
+  `HOST_MESSAGE.WARN_P2P_NAT[_HIDE]`, `JOIN.JOIN_P2P`; удалены
+  `HOST.COOPNET/DIRECT_CONNECTION/NETWORK_SYSTEM/PASSWORD`,
+  `JOIN.JOIN_SOCKET/JOIN_DISCORD/PUBLIC_LOBBIES/PRIVATE_LOBBIES/DIRECT`,
+  секция `[RULES]`. Секция `[LOBBIES]` оставлена: её
+  `REFRESH/REFRESHING` переиспользуют панели модов и dynos. Остальные
+  языки не тронуты — работает EN-fallback `djui_language.c`.
+- Осталось на фазу 7 (осознанно): мёртвые `#ifdef COOPNET` в
+  reconnect-логике network.c и smlua_misc_utils.c, lua-константа
+  `NS_COOPNET` в автогене, enum-значения, сами файлы socket/coopnet.
+
+Проверка фазы 6:
+
+- `./tests/p2p/run.sh` — **ALL GREEN** (58/629/22/25/148/13;
+  harness_p2p обновлён под переезд socket_linux.c и configP2pPort).
+- `-fanalyzer` — baseline без изменений: 12 предупреждений, в p2p.c
+  новых нет.
+- `discord_activity.c` (в песочнице не собирается: DISCORD_SDK=0)
+  проверен `-fsyntax-only` настоящей командой компиляции из make с
+  `DISCORD_SDK=1` — чисто.
+- Полная чистая сборка (конфигурация одна): EXIT=0, SHA256
+  `6173623fbec9354f9254eb10f1d930a52c52b6f2bf311601ac1bbdf4949ccc5a`;
+  предупреждений в затронутых файлах нет.
+- `--help` бинаря показывает новые `--p2p-host/--p2p-join/--p2p-public-ip`.
+- Живой UI/хост/джойн в песочнице проверить нельзя (нет дисплея) —
+  на машине пользователя: хост из меню, инвайт в панели, джойн по
+  инвайту в direct-join и по Discord.

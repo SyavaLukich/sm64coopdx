@@ -109,6 +109,7 @@ struct NametagsSettings {
 // Networking-specific externs
 extern struct NetworkSystem* gNetworkSystem;
 extern enum NetworkType gNetworkType;
+extern char gGetHostName[]; // P2P phase 6: moved from socket.c (was in socket.h)
 extern bool gNetworkAreaLoaded;
 extern bool gNetworkAreaSyncing;
 extern u32 gNetworkAreaTimer;

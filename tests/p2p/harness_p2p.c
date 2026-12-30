@@ -32,7 +32,8 @@ extern struct NetworkPlayer gNetworkPlayers[MAX_PLAYERS];
 /* --- глобалы игры (стабы) --- */
 enum NetworkType gNetworkType = NT_NONE;
 struct NetworkPlayer gNetworkPlayers[MAX_PLAYERS];
-unsigned int configHostPort = 0;
+unsigned int configP2pPort = 0;
+char configP2pPublicIp[MAX_CONFIG_STRING] = "";
 unsigned int configJoinPort = 0;
 char configJoinIp[MAX_CONFIG_STRING] = "";
 
@@ -159,7 +160,7 @@ int main(void) {
     if (pid == 0) {
         /* ===================== пир (клиент) ===================== */
         close(pipeFds[0]);
-        configHostPort = 0;
+        configP2pPort = 0;
         configJoinPort = port;
         snprintf(configJoinIp, sizeof(configJoinIp), "%s", "127.0.0.1");
         /* как в игре до JOIN: локальный игрок ещё не создан сетевым слоем,
@@ -210,7 +211,7 @@ int main(void) {
 
     /* ===================== хост (сервер) ===================== */
     close(pipeFds[1]);
-    configHostPort = port;
+    configP2pPort = port;
     gNetworkPlayers[0].type = NPT_LOCAL;
     gNetworkPlayers[0].globalIndex = 0;
 

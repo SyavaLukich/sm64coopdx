@@ -4,10 +4,7 @@
 #include "djui_panel_menu.h"
 #include "djui_panel_modlist.h"
 #include "djui_panel_join_message.h"
-#include "djui_lobby_entry.h"
 #include "pc/network/network.h"
-#include "pc/network/socket/socket.h"
-#include "pc/network/coopnet/coopnet.h"
 #include "pc/utils/misc.h"
 #include "pc/configfile.h"
 #include "pc/debuglog.h"
@@ -105,6 +102,11 @@ static void djui_panel_join_direct_ip_text_set_new(void) {
     // copy original buffer for storing to gGetHostName
     memcpy(&orig_ip, &buffer, 256);
 
+    // P2P phase 6: принимаем инвайты формата "p2p:IP:PORT"
+    if (!strncmp(buffer, "p2p:", 4)) {
+        memmove(buffer, buffer + 4, 256 - 4);
+    }
+
     bool afterSpacer = false;
     bool is_ipv6 = false;
     int port = 0;
@@ -192,7 +194,7 @@ void djui_panel_join_direct_do_join(struct DjuiBase* caller) {
     }
     network_reset_reconnect_and_rehost();
     djui_panel_join_direct_ip_text_set_new();
-    network_set_system(NS_SOCKET);
+    network_set_system(NS_P2P); // P2P phase 6: единственный транспорт
     network_init(NT_CLIENT, false);
     djui_panel_join_message_create(caller);
 }
@@ -202,7 +204,7 @@ void djui_panel_join_direct_create(struct DjuiBase* caller) {
     struct DjuiThreePanel* panel = djui_panel_menu_create(DLANG(JOIN, JOIN_TITLE), false);
     struct DjuiBase* body = djui_three_panel_get_body(panel);
     {
-        struct DjuiText* text1 = djui_text_create(body, DLANG(JOIN, JOIN_SOCKET));
+        struct DjuiText* text1 = djui_text_create(body, DLANG(JOIN, JOIN_P2P));
         djui_base_set_size_type(&text1->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
         djui_base_set_size(&text1->base, 1.0f, 100);
         djui_base_compute_tree(&text1->base);
