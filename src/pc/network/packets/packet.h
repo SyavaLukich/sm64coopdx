@@ -9,7 +9,7 @@
 
 #define PACKET_LENGTH 3000
 #define PACKET_DESTINATION_BROADCAST ((u8)-1)
-#define PACKET_DESTINATION_SERVER ((u8)-2)
+#define PACKET_DESTINATION_HOST ((u8)-2) // P2P phase 1: was *_SERVER, wire value unchanged
 
 struct NetworkPlayer;
 

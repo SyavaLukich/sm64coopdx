@@ -255,7 +255,7 @@ void network_send_to(u8 localIndex, struct Packet* p) {
     }
 
     // set destination
-    if (localIndex == PACKET_DESTINATION_SERVER) {
+    if (localIndex == PACKET_DESTINATION_HOST) {
         packet_set_destination(p, 0);
         localIndex = (gNetworkPlayerServer != NULL) ? gNetworkPlayerServer->localIndex : 0;
     } else {
@@ -279,13 +279,15 @@ void network_send_to(u8 localIndex, struct Packet* p) {
         return;
     }
 
-    if (gNetworkType == NT_SERVER) {
-        if (localIndex >= MAX_PLAYERS) {
-            LOG_ERROR("Could not get network player %u", localIndex);
-            return;
-        }
+    if (gNetworkType == NT_SERVER && localIndex >= MAX_PLAYERS) {
+        LOG_ERROR("Could not get network player %u", localIndex);
+        return;
+    }
+
+    // don't send a packet to a player that can't receive it
+    // (P2P phase 1: filtering unified for all roles, was server-only)
+    if (localIndex < MAX_PLAYERS) {
         struct NetworkPlayer* np = &gNetworkPlayers[localIndex];
-        // don't send a packet to a player that can't receive it
         if (p->levelAreaMustMatch) {
             if (p->courseNum != np->currCourseNum) { return; }
             if (p->actNum    != np->currActNum)    { return; }
@@ -314,11 +316,6 @@ void network_send_to(u8 localIndex, struct Packet* p) {
     // save inside packet buffer
     u32 hash = packet_hash(p);
     memcpy(&p->buffer[p->dataLength], &hash, sizeof(u32));
-
-    // redirect to server if required
-    if (localIndex != 0 && gNetworkType != NT_SERVER && gNetworkSystem->requireServerBroadcast && gNetworkPlayerServer != NULL) {
-        localIndex = gNetworkPlayerServer->localIndex;
-    }
 
     SOFT_ASSERT(p->dataLength < PACKET_LENGTH);
 
@@ -381,14 +378,8 @@ void network_send(struct Packet* p) {
 
     if (gNetworkType != NT_SERVER) {
         p->requestBroadcast = TRUE;
-        if (gNetworkSystem != NULL && gNetworkSystem->requireServerBroadcast && gNetworkPlayerServer != NULL) {
-            int i = gNetworkPlayerServer->localIndex;
-            p->localIndex = i;
-            p->sent = false;
-            network_send_to(i, p);
-            return;
-        }
     }
+    // P2P phase 1: no server redirect — broadcast goes peer-by-peer below.
 
     for (s32 i = 1; i < MAX_PLAYERS; i++) {
         struct NetworkPlayer* np = &gNetworkPlayers[i];

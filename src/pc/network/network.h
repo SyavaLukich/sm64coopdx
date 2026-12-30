@@ -53,7 +53,7 @@ struct NetworkSystem {
     void (*get_lobby_id)(char* destination, u32 destLength);
     void (*get_lobby_secret)(char* destination, u32 destLength);
     void (*shutdown)(bool reconnecting);
-    bool requireServerBroadcast;
+    bool requireServerBroadcast; // DEPRECATED (P2P phase 1): no longer honored; removed in phase 7
     char* name;
 };
 
@@ -108,7 +108,7 @@ extern bool gNetworkAreaLoaded;
 extern bool gNetworkAreaSyncing;
 extern u32 gNetworkAreaTimer;
 extern u32 gNetworkAreaTimerClock;
-extern void* gNetworkServerAddr;
+extern void* gNetworkServerAddr; // DEPRECATED (P2P phase 1): no longer consulted; removed in phase 7
 extern struct ServerSettings gServerSettings;
 extern struct NametagsSettings gNametagsSettings;
 extern bool gNetworkSentJoin;

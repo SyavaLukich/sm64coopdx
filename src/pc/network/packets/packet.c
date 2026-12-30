@@ -160,14 +160,11 @@ void packet_receive(struct Packet* p) {
         }
     }
 
-    // refuse packets from unknown servers
-    if (gNetworkServerAddr != NULL && gNetworkType == NT_CLIENT) {
-        bool fromServer = (p->localIndex == UNKNOWN_LOCAL_INDEX);
-        if (gNetworkPlayerServer != NULL) { fromServer = fromServer || p->localIndex == gNetworkPlayerServer->localIndex; }
-        if (fromServer && !gNetworkSystem->match_addr(gNetworkServerAddr, p->addr)) {
-            LOG_INFO("refusing packet from unknown server");
-            return;
-        }
+    // P2P phase 1: server-address check removed (no server relay anymore).
+    // TODO(phase 3): refuse packets from peers whose endpoint is not in the
+    // peer table (replaces gNetworkServerAddr semantics, docs/p2p_plan.md).
+    if (p->localIndex == UNKNOWN_LOCAL_INDEX && gNetworkType == NT_CLIENT) {
+        LOG_INFO("packet from unknown peer (phase 3 will validate endpoints), packetType: %d", packetType);
     }
 
     // refuse packets from unknown players other than join request
@@ -203,12 +200,9 @@ void packet_receive(struct Packet* p) {
 
     // parse the packet without processing the rest
     if (packet_initial_read(p)) {
-        if (gNetworkType == NT_SERVER && p->destGlobalId != PACKET_DESTINATION_BROADCAST && p->destGlobalId != 0 && packetType != PACKET_ACK && packetType != PACKET_MOD_LIST_REQUEST) {
-            // this packet is meant for someone else
-            struct Packet p2 = { 0 };
-            packet_duplicate(p, &p2);
-            network_send_to(p->destGlobalId, &p2);
-        } else if (p->orderedGroupId != 0) {
+        // P2P phase 1: no server forwarding — senders address packets directly
+        // to their peer (destGlobalId remains only a validation hint).
+        if (p->orderedGroupId != 0) {
             // add the packet to the ordered bucket (may process immediately if it's in order)
             packet_ordered_add(p);
         } else {
@@ -219,18 +213,8 @@ void packet_receive(struct Packet* p) {
         LOG_ERROR("packet initial read failed, packetType: %d", packetType);
     }
 
-    // broadcast packet
-    if (p->requestBroadcast) {
-        if (gNetworkType == NT_SERVER && gNetworkSystem->requireServerBroadcast) {
-            for (s32 i = 1; i < MAX_PLAYERS; i++) {
-                if (!gNetworkPlayers[i].connected) { continue; }
-                if (i == p->localIndex) { continue; }
-                struct Packet p2 = { 0 };
-                packet_duplicate(p, &p2);
-                network_send_to(i, &p2);
-            }
-        }
-    }
+    // P2P phase 1: no server broadcast relay — senders broadcast peer-by-peer
+    // via network_send(). requestBroadcast remains only as a wire flag hint.
 }
 
 bool packet_spoofed(struct Packet* p, u8 globalIndex) {

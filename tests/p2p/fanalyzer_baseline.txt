@@ -52,10 +52,10 @@ src/pc/network/packets/packet_ordered.c:44:8: warning: leak of '<unknown>' [CWE-
     |      |      |
     |      |      (1) entry to 'packet_ordered_add'
     |  123 |     u8 globalId = p->orderedFromGlobalId;
-    |  124 |     if (globalId > MAX_PLAYERS) { return; }
+    |  124 |     if (globalId >= MAX_PLAYERS) { return; } // P2P phase 1: == was OOB (baseline bug #2)
     |      |        ~
     |      |        |
-    |      |        (2) following 'false' branch (when 'globalId <= 16')...
+    |      |        (2) following 'false' branch (when 'globalId <= 15')...
     |  125 |     struct OrderedPacketTable* opt = orderedPacketTable[globalId];
     |      |                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     |      |                                                        |
@@ -222,10 +222,10 @@ src/pc/network/packets/packet_ordered.c:114:15: warning: dereference of possibly
     |      |      |
     |      |      (1) entry to 'packet_ordered_add'
     |  123 |     u8 globalId = p->orderedFromGlobalId;
-    |  124 |     if (globalId > MAX_PLAYERS) { return; }
+    |  124 |     if (globalId >= MAX_PLAYERS) { return; } // P2P phase 1: == was OOB (baseline bug #2)
     |      |        ~
     |      |        |
-    |      |        (2) following 'false' branch (when 'globalId <= 16')...
+    |      |        (2) following 'false' branch (when 'globalId <= 15')...
     |  125 |     struct OrderedPacketTable* opt = orderedPacketTable[globalId];
     |      |                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     |      |                                                        |
@@ -342,10 +342,10 @@ src/pc/network/packets/packet_ordered.c:151:23: warning: dereference of possibly
       |     ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~
   'packet_ordered_add': events 1-4
     |
-    |  124 |     if (globalId > MAX_PLAYERS) { return; }
+    |  124 |     if (globalId >= MAX_PLAYERS) { return; } // P2P phase 1: == was OOB (baseline bug #2)
     |      |        ^
     |      |        |
-    |      |        (1) following 'false' branch (when 'globalId <= 16')...
+    |      |        (1) following 'false' branch (when 'globalId <= 15')...
     |  125 |     struct OrderedPacketTable* opt = orderedPacketTable[globalId];
     |      |                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     |      |                                                        |
