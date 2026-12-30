@@ -4,6 +4,9 @@
 //#define DISABLE_MODULE_LOG 1
 #include "pc/debuglog.h"
 
+/* P2P phase 4: area changes are local-only, like level changes — no wire
+ * packet, no host mediation (see packet_change_level.c). */
+
 static void player_changed_area(struct NetworkPlayer *np, s16 courseNum, s16 actNum, s16 levelNum, s16 areaIndex) {
     // set NetworkPlayer variables
     np->currAreaSyncValid  = false;
@@ -34,41 +37,8 @@ void network_send_change_area(void) {
         }
     }
 
-    if (gNetworkType == NT_SERVER) {
-        player_changed_area(gNetworkPlayerLocal, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex);
-        return;
-    }
+    if (gNetworkPlayerLocal == NULL) { return; }
 
-    struct Packet p = { 0 };
-    packet_init(&p, PACKET_CHANGE_AREA, true, PLMT_NONE);
-    packet_write(&p, &gCurrCourseNum,  sizeof(s16));
-    packet_write(&p, &gCurrActStarNum, sizeof(s16));
-    packet_write(&p, &gCurrLevelNum,   sizeof(s16));
-    packet_write(&p, &gCurrAreaIndex,  sizeof(s16));
-    network_send_to(gNetworkPlayerServer->localIndex, &p);
-
-    struct NetworkPlayer* np = gNetworkPlayerLocal;
-    np->currAreaSyncValid  = false;
-    network_player_update_course_level(np, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex);
-
-    LOG_INFO("tx change area");
-}
-
-void network_receive_change_area(struct Packet *p) {
-    LOG_INFO("rx change area");
-
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
-    struct NetworkPlayer *np = &gNetworkPlayers[p->localIndex];
-    if (np == NULL || np->localIndex == UNKNOWN_LOCAL_INDEX || !np->connected) {
-        LOG_ERROR("Receiving change area from inactive player!");
-        return;
-    }
-
-    s16 courseNum, actNum, levelNum, areaIndex;
-    packet_read(p, &courseNum, sizeof(s16));
-    packet_read(p, &actNum,    sizeof(s16));
-    packet_read(p, &levelNum,  sizeof(s16));
-    packet_read(p, &areaIndex, sizeof(s16));
-
-    player_changed_area(np, courseNum, actNum, levelNum, areaIndex);
+    player_changed_area(gNetworkPlayerLocal, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex);
+    LOG_INFO("tx change area (local)");
 }

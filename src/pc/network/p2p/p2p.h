@@ -11,10 +11,12 @@
  * control-plane авторитетом. Signaling — через хост как rendezvous:
  * хост узнаёт endpoint пира из source-адреса JOIN_REQUEST/PUNCH.
  *
- * Таблица пиров ведётся транспортом (индекс — localIndex):
- *  - slot 0: у клиента адрес хоста из конфига, у хоста — не используется;
- *  - slot i>0: endpoint, привязанный в save_id() по source-адресу
- *    последнего принятого пакета (хост) либо из signaling'а (фаза 4).
+ * Таблица пиров ведётся транспортом (индекс — NetworkPlayer localIndex):
+ *  - slot 0 — локальный игрок (транспорт не использует);
+ *  - у клиента endpoint хоста до создания хост-NetworkPlayer'а живёт
+ *    отдельно (sHostAddr, из конфига), затем переезжает в слот хоста (1);
+ *  - slot i>0: endpoint из save_id() (хост: по source JOIN_REQUEST)
+ *    либо из signaling'а хоста (PEER_ENDPOINTS/PEER_JOINED, фаза 4).
  * Игровые пакеты адресату с punched==false не отправляются (drop) —
  * punch-пакеты (PACKET_P2P_PUNCH/_ACK) идут всегда.
  */
@@ -29,8 +31,10 @@ u64 p2p_punch_token(u8 localIndex);
 /* Токен для исходящего PUNCH_ACK (авторитетный для получателя). */
 u64 p2p_ack_token(u8 localIndex);
 /* Сессионный токен: у хоста сгенерированный при initialize,
- * у пира выученный (фаза 4 раздаст его всем пирам в JOIN). */
+ * у пира выученный из PUNCH_ACK'а и из JOIN (фаза 4). */
 u64 p2p_session_token(void);
+/* Принять токен из JOIN (только если свой ещё не выучен). */
+void p2p_set_session_token(u64 token);
 
 /* Приём PUNCH: проверяет токен по роли, при успехе помечает пира punched.
  * Возвращает true, если на PUNCH надо ответить PUNCH_ACK. */
@@ -41,7 +45,8 @@ void p2p_on_punch_ack_received(u8 localIndex, u64 token);
 /* --- Доступ к таблице пиров (update(), будущие фазы) --- */
 
 bool p2p_is_punched(u8 localIndex);
-/* localIndex по endpoint'у (sockaddr_in6), UNKNOWN_LOCAL_INDEX если неизвестен. */
+/* localIndex по endpoint'у (sockaddr_in6), UNKNOWN_LOCAL_INDEX если неизвестен
+ * (в частности, хост у клиента до привязки его слота). */
 u8 p2p_local_index_from_endpoint(const void* addr);
 /* Явно привязать endpoint к слоту (фаза 4: из NETWORK_PLAYERS/PEER_JOINED). */
 void p2p_set_peer_endpoint(u8 localIndex, const void* addr);

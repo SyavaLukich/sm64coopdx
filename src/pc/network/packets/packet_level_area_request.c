@@ -4,8 +4,9 @@
 #include "pc/debuglog.h"
 
 void network_send_level_area_request(struct NetworkPlayer* fromNp, struct NetworkPlayer* toNp) {
-    if (gNetworkType == NT_SERVER && toNp == gNetworkPlayerLocal) {
-        // requesting server's level area, send it immediately
+    if (toNp == gNetworkPlayerLocal) {
+        // requesting our own level area (P2P phase 4: any role, not just host):
+        // send it immediately instead of a packet to ourselves
         network_send_level(fromNp, true);
         return;
     }

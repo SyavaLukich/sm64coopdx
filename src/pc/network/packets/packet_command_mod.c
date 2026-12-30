@@ -14,7 +14,7 @@ void network_send_chat_command(u8 globalIndex, enum ChatConfirmCommand ccc) {
     packet_init(&p, PACKET_COMMAND, false, PLMT_NONE);
     packet_write(&p, &globalIndex, sizeof(u8));
     packet_write(&p, &cccType, sizeof(u8));
-    network_send_to(gNetworkPlayerServer->localIndex, &p);
+    network_send_to(network_host_local_index(), &p);
 }
 
 void network_receive_chat_command(struct Packet *p) {

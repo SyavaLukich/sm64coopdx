@@ -96,6 +96,9 @@ void packet_process(struct Packet* p) {
         case PACKET_KEEP_ALIVE:              network_receive_keep_alive(p);              break;
         case PACKET_P2P_PUNCH:               network_receive_punch(p);                   break;
         case PACKET_P2P_PUNCH_ACK:           network_receive_punch_ack(p);               break;
+        case PACKET_PEER_ENDPOINTS:          network_receive_peer_endpoints(p);          break;
+        case PACKET_PEER_JOINED:             network_receive_peer_joined(p);             break;
+        case PACKET_PEER_LEFT:               network_receive_peer_left(p);               break;
         case PACKET_LEAVING:                 network_receive_leaving(p);                 break;
         case PACKET_SAVE_FILE:               network_receive_save_file(p);               break;
         case PACKET_SAVE_SET_FLAG:           network_receive_save_set_flag(p);           break;
@@ -106,9 +109,8 @@ void packet_process(struct Packet* p) {
         case PACKET_PING:                    network_receive_ping(p);                    break;
         case PACKET_PONG:                    network_receive_pong(p);                    break;
 
-        // location
-        case PACKET_CHANGE_LEVEL:            network_receive_change_level(p);            break;
-        case PACKET_CHANGE_AREA:             network_receive_change_area(p);             break;
+        // location (P2P phase 4: change level/area is local-only now,
+        // the mediation packets PACKET_CHANGE_LEVEL/AREA are gone)
         case PACKET_LEVEL_AREA_REQUEST:      network_receive_level_area_request(p);      break;
         case PACKET_LEVEL_REQUEST:           network_receive_level_request(p);           break;
         case PACKET_LEVEL:                   network_receive_level(p);                   break;
@@ -157,7 +159,7 @@ void packet_receive(struct Packet* p) {
     if (gNetworkType == NT_SERVER) {
         if (ban_list_contains(gNetworkSystem->get_id_str(p->localIndex))) {
             LOG_INFO("kicking banned player");
-            network_send_kick(0, EKT_BANNED);
+            network_send_kick(p->localIndex, EKT_BANNED);
             return;
         }
     }

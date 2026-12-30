@@ -49,6 +49,10 @@ struct NetworkSystem {
     void (*clear_id)(u8 localIndex);
     void* (*dup_addr)(u8 localIndex);
     bool (*match_addr)(void* addr1, void* addr2);
+    // Optional (NULL when unsupported): "IP:port" text form of a peer's
+    // endpoint for host signaling (PACKET_PEER_ENDPOINTS/JOINED, phase 4).
+    char* (*get_endpoint_str)(u8 localIndex);
+    void (*set_endpoint_str)(u8 localIndex, const char* endpointStr);
     void (*update)(void);
     int  (*send)(u8 localIndex, void* addr, u8* data, u16 dataLength);
     void (*get_lobby_id)(char* destination, u32 destLength);

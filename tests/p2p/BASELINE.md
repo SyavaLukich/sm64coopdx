@@ -271,3 +271,80 @@ invite-формат (фаза 6). Symmetric NAT ↔ symmetric NAT без рел�
 sessionToken всем, level/area sync без медиации); host-authority
 (сейв/моды/бан по Discord ID — фаза 5); удаление `requireServerBroadcast`
 и старых транспортов (фаза 7).
+
+## Фаза 4. Join и level sync без серверной медиации (выполнена)
+
+План §3 фаза 4. Предварительно закрыт латентный дефект фазы 2: таблица
+NS_P2P индексируется NetworkPlayer localIndex'ами (хост у клиента — слот 1,
+как у остальных транспортов), а не «слот 0 у клиента = хост». Endpoint
+хоста до JOIN живёт в отдельном `sHostAddr` (резолв из конфига) и
+переезжает в слот при `save_id`; до привязки пакеты хоста идут с
+UNKNOWN и проходят только по allowlist'у фазы 3. Punch-состояние хоста
+переносится при привязке. Клиент теперь punch'ит всех подключённых
+пиров с известным endpoint'ом, не только хоста. Найденный при этом
+реальный баг: `PUNCH_ACK` в ответ на pre-bind punch уходил на мёртвый
+`localIndex=UNKNOWN` — хост мог никогда не узнать, что пир пробит
+(лечится роутом через слот 0 + ACK-фиксом в `packet_p2p.c`).
+
+- **Signaling (новый `packets/packet_peer.c`):**
+  - `PACKET_PEER_ENDPOINTS` (хост→джойнер сразу после JOIN): все
+    подключённые пиры с endpoint-строками. Отдельный пакет, а не поля в
+    `NETWORK_PLAYERS`: бюджет 3000 байт не раздувается.
+  - `PACKET_PEER_JOINED` (хост→всем): новый игрок (global, endpoint,
+    модель/палитра/имя/discord) — существующие пиры создают игрока и
+    биндят endpoint; идемпотентно при гонках с NETWORK_PLAYERS.
+  - `PACKET_PEER_LEFT` (хост→всем): игрок ушёл по кику — мгновенный
+    дроп у всех вместо таймаута. Отправляется из `network_send_kick`.
+  - Все три — только от хоста; endpoint-строки — через новые опциональные
+    callback'и транспорта `get_endpoint_str`/`set_endpoint_str`
+    (`"IP:port"`, IPv6 в скобках; NS_P2P — настоящие, socket — только get,
+    coopnet — NULL). Приём endpoint'а не создаёт игроков сам.
+- **JOIN:** пакет дополнен `sessionToken` (u64 после eeprom; хост
+  генерирует, legacy-транспорты пишут 0). Пир учит токен из JOIN
+  (`p2p_set_session_token`) — peer↔peer punch'у он нужен до PUNCH_ACK.
+  После JOIN хост шлёт `PEER_JOINED` всем и `PEER_ENDPOINTS` джойнеру.
+- **Level/area sync:** `PACKET_CHANGE_LEVEL`/`PACKET_CHANGE_AREA`
+  удалены из протокола (enum + dispatch + receive-обработчики).
+  `network_send_change_level/area` теперь у любого пира локально
+  выполняет прежний серверный `player_changed_*`: обновляет свой
+  NetworkPlayer, ищет sync-valid пира в уровне/зоне, шлёт
+  `LEVEL_REQUEST`/`LEVEL_AREA_REQUEST`/`AREA_REQUEST` напрямую ему или
+  метит себя sync-valid. Спецкейс «хост отвечает себе сам» в request-
+  отправителях обобщён на любую роль (отклонение от буквы плана:
+  запрос самому себе пакетом не отправить в принципе; ветка остаётся
+  как локальный shortcut).
+- **`network_host_local_index()`** (network_utils): единая точка
+  «где хост» (0 до join/на хосте, слот хоста после). Все
+  `gNetworkPlayerServer->localIndex` в сети заменены на неё (join,
+  network_players, download, lua_sync_table, mod_list ×5, save_file,
+  command_mod, level_respawn_info, reliable resend JOIN_REQUEST,
+  `network_send_to(PACKET_DESTINATION_HOST)`); NULL-guard'ы убраны
+  там, где helper их воспроизводит фолбэком 0.
+- Попутно: бан-кик в `packet_receive` шёл на слот 0 (на хосте — «сам
+  себе», реально работал только через socket-трюк с sAddr[0]) —
+  теперь по `p->localIndex`. Full-party кик неизвестному джойнеру
+  остался через слот 0: NS_P2P на хосте роутит его на source последнего
+  пакета (синхронно это отправитель JOIN_REQUEST).
+
+Проверка фазы 4:
+
+- `./tests/p2p/run.sh` — **ALL GREEN**. `harness_p2p` переписан под
+  слот-модель (биндинг хоста при save_id внутри обработки пакета,
+  перенос punched-состояния, 13 проверок). `harness_reliable` теперь
+  линкует `network_utils.c` (нужен `network_host_local_index`).
+- `-fanalyzer`: добавлены `packet_peer.c`, `packet_change_level.c`,
+  `packet_change_area.c` — 0 предупреждений в новом/изменённом коде;
+  baseline прежних 10 без изменений.
+- Полные сборки: COOPNET=1 — OK, SHA256 `8df988b13cdf2ac866f60a648e6d4fd60e4f1ce71d7f0b157fba3c66fefa5ae3`;
+  COOPNET=0 — OK, SHA256 `f0bc06d37e3bf0263ffc0e2612ff0b64e8875cf1916b0ecaca0e704e07a87612`.
+- CBMC на `player_changed_level` не писался (бинарник недоступен в
+  песочнице): код перенесён дословно из серверной ветки, изменился
+  только вызывающий контекст; `npAny` по построению не может быть
+  самим игроком (флаги sync-valid сброшены до поиска).
+
+Известные ограничения после фазы 4 (осознанные, следующие фазы):
+peer↔peer трафик на NS_P2P работает только после punch'а (gate фазы 2) —
+первые LEVEL/AREA exchange'и между двумя не-хост пирами могут
+подождать до 0.5 с ретрансмита request'а; socket-транспорт по-прежнему
+не умеет клиент↔клиент (его send гейтит по типу) — удаляется в фазе 7
+вместе с coopnet; авторитет хоста (сейв/моды/бан) — фаза 5.

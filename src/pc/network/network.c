@@ -257,7 +257,7 @@ void network_send_to(u8 localIndex, struct Packet* p) {
     // set destination
     if (localIndex == PACKET_DESTINATION_HOST) {
         packet_set_destination(p, 0);
-        localIndex = (gNetworkPlayerServer != NULL) ? gNetworkPlayerServer->localIndex : 0;
+        localIndex = network_host_local_index();
     } else {
         u8 idx = (localIndex == 0) ? p->localIndex : localIndex;
         if (idx >= MAX_PLAYERS) {

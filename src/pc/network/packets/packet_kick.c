@@ -14,6 +14,13 @@ void network_send_kick(u8 localIndex, enum KickReasonType kickReason) {
     p.keepSendingAfterDisconnect = (kickReason == EKT_REJOIN);
     packet_write(&p, &kickReasonType, sizeof(u8));
     network_send_to(localIndex, &p);
+
+    // P2P phase 4: the host also tells everyone the kicked peer is gone,
+    // so peers drop it immediately instead of on liveness timeout.
+    if (gNetworkType == NT_SERVER && localIndex != 0 && localIndex < MAX_PLAYERS
+        && gNetworkPlayers[localIndex].connected) {
+        network_send_peer_left(gNetworkPlayers[localIndex].globalIndex);
+    }
 }
 
 void network_receive_kick(struct Packet* p) {

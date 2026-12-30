@@ -168,7 +168,7 @@ void network_update_reliable(void) {
 
         if (elapsed > maxElapsed) {
             if (node->p.packetType == PACKET_JOIN_REQUEST && gNetworkPlayerServer != NULL) {
-                node->p.localIndex = gNetworkPlayerServer->localIndex;
+                node->p.localIndex = network_host_local_index();
             }
             // resend
             node->p.sent = true;

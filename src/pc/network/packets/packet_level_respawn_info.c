@@ -143,7 +143,7 @@ void network_send_level_respawn_info(struct Object* o, u8 respawnInfoBits) {
             LOG_INFO("tx level respawn info to %d", np->globalIndex);
         }
     } else {
-        network_send_to(gNetworkPlayerServer->localIndex, &p);
+        network_send_to(network_host_local_index(), &p);
         LOG_INFO("tx level respawn info to %d", gNetworkPlayerServer->globalIndex);
     }
 }

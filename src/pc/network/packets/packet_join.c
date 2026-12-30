@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "../network.h"
+#include "../p2p/p2p.h" // sessionToken for NS_P2P (phase 4)
 #include "object_fields.h"
 #include "object_constants.h"
 #include "behavior_table.h"
@@ -52,7 +53,7 @@ void network_send_join_request(void) {
     packet_write(&p, &configPlayerPalette, sizeof(struct PlayerPalette));
     packet_write(&p, &configPlayerName,    sizeof(u8) * MAX_CONFIG_STRING);
 
-    network_send_to((gNetworkPlayerServer != NULL) ? gNetworkPlayerServer->localIndex : 0, &p);
+    network_send_to(network_host_local_index(), &p);
     LOG_INFO("sending join request");
 }
 
@@ -128,8 +129,17 @@ void network_send_join(struct Packet* joinRequestPacket) {
     packet_write(&p, &gServerSettings.pvpType, sizeof(u8));
     packet_write(&p, eeprom, sizeof(u8) * 512);
 
+    // P2P phase 4: session token (host-generated; legacy transports write 0)
+    u64 sessionToken = (gNetworkSystem == &gNetworkSystemP2p) ? p2p_session_token() : 0;
+    packet_write(&p, &sessionToken, sizeof(u64));
+
     network_send_to(globalIndex, &p);
     LOG_INFO("sending join packet");
+
+    // P2P phase 4: tell existing peers about the newcomer (+endpoint),
+    // and give the joiner everyone's endpoints for direct punching
+    network_send_peer_joined(&gNetworkPlayers[globalIndex]);
+    network_send_peer_endpoints(globalIndex);
 
     network_send_network_players(globalIndex);
 }
@@ -180,6 +190,14 @@ void network_receive_join(struct Packet* p) {
     packet_read(p, &gServerSettings.pauseAnywhere, sizeof(u8));
     packet_read(p, &gServerSettings.pvpType, sizeof(u8));
     packet_read(p, eeprom, sizeof(u8) * 512);
+
+    // P2P phase 4: learn the session token (punching peers needs it;
+    // PUNCH_ACK may have taught us already — setter keeps the first)
+    u64 sessionToken = 0;
+    packet_read(p, &sessionToken, sizeof(u64));
+    if (gNetworkSystem == &gNetworkSystemP2p) {
+        p2p_set_session_token(sessionToken);
+    }
 
     network_player_connected(NPT_SERVER, 0, 0, &DEFAULT_MARIO_PALETTE, "Player", "0");
     network_player_connected(NPT_LOCAL, myGlobalIndex, configPlayerModel, &configPlayerPalette, configPlayerName, get_local_discord_id());

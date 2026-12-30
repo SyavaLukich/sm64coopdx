@@ -42,6 +42,14 @@ bool network_is_server(void) {
     return gNetworkType == NT_SERVER;
 }
 
+u8 network_host_local_index(void) {
+    // P2P phase 4: single source of truth for "where is the host" —
+    // 0 when hosting or before joining (transports route slot 0 to the
+    // host endpoint pre-join), the host's slot after joining.
+    u8 localIndex = network_local_index_from_global(0);
+    return (localIndex == UNKNOWN_LOCAL_INDEX) ? 0 : localIndex;
+}
+
 bool network_is_moderator(void) {
     return gNetworkPlayers[0].moderator;
 }

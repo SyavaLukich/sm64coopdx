@@ -3,6 +3,13 @@
 #include "level_table.h"
 #include "pc/debuglog.h"
 
+/* P2P phase 4: level changes are local-only. There is no wire packet and
+ * no host mediation: the changing peer updates its own NetworkPlayer,
+ * finds a sync-valid peer in the same level/area and requests the level
+ * from them directly (or marks itself sync valid when nobody is there).
+ * (Previously clients notified the server, which ran this same helper
+ * on their behalf and brokered the level sync.) */
+
 static void player_changed_level(struct NetworkPlayer *np, s16 courseNum, s16 actNum, s16 levelNum, s16 areaIndex) {
     // set NetworkPlayer variables
     np->currLevelSyncValid = false;
@@ -40,42 +47,8 @@ void network_send_change_level(void) {
         }
     }
 
-    if (gNetworkType == NT_SERVER) {
-        player_changed_level(gNetworkPlayerLocal, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex);
-        return;
-    }
+    if (gNetworkPlayerLocal == NULL) { return; }
 
-    struct Packet p = { 0 };
-    packet_init(&p, PACKET_CHANGE_LEVEL, true, PLMT_NONE);
-    packet_write(&p, &gCurrCourseNum,  sizeof(s16));
-    packet_write(&p, &gCurrActStarNum, sizeof(s16));
-    packet_write(&p, &gCurrLevelNum,   sizeof(s16));
-    packet_write(&p, &gCurrAreaIndex,  sizeof(s16));
-    network_send_to(gNetworkPlayerServer->localIndex, &p);
-
-    struct NetworkPlayer* np = gNetworkPlayerLocal;
-    np->currAreaSyncValid  = false;
-    np->currLevelSyncValid = false;
-    network_player_update_course_level(np, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex);
-
-    LOG_INFO("tx change level");
-}
-
-void network_receive_change_level(struct Packet *p) {
-    LOG_INFO("rx change level");
-
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
-    struct NetworkPlayer *np = &gNetworkPlayers[p->localIndex];
-    if (np == NULL || np->localIndex == UNKNOWN_LOCAL_INDEX || !np->connected) {
-        LOG_ERROR("Receiving change level from inactive player!");
-        return;
-    }
-
-    s16 courseNum, actNum, levelNum, areaIndex;
-    packet_read(p, &courseNum, sizeof(s16));
-    packet_read(p, &actNum,    sizeof(s16));
-    packet_read(p, &levelNum,  sizeof(s16));
-    packet_read(p, &areaIndex, sizeof(s16));
-
-    player_changed_level(np, courseNum, actNum, levelNum, areaIndex);
+    player_changed_level(gNetworkPlayerLocal, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex);
+    LOG_INFO("tx change level (local)");
 }

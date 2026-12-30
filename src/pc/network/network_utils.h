@@ -11,6 +11,8 @@ u8 network_local_index_from_global(u8 globalIndex);
 
 /* |description|Checks if you are hosting the current lobby, this value doesn't change|descriptionEnd| */
 bool network_is_server(void);
+/* |description|Gets the local index of the host (global index 0); 0 before joining or when hosting|descriptionEnd| */
+u8 network_host_local_index(void);
 /* |description|Checks if you are a moderator in the current lobby|descriptionEnd| */
 bool network_is_moderator(void);
 

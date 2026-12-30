@@ -46,10 +46,13 @@ static int sFailures = 0;
 /* fake-типы пакетов поверх настоящих: 42 = "join-запрос", 99 = "игровой" */
 #define FAKE_PACKET_JOIN 42
 #define FAKE_PACKET_GAME 99
+#define FAKE_PACKET_JOIN_DONE 43 /* "JOIN обработан": создать хост-пиpa + save_id */
 
 static int sJoinRx = 0;
 static int sGameRx = 0;
 static int sEarlyGameRx = 0; /* игровой пакет пришёл ДО punch'а (gate сломан) */
+static int sUnknownGameRx = 0; /* игровой пришёл с UNKNOWN (хост до привязки слота; в игре его дропнет packet_receive) */
+static int sJoinSimDone = 0;
 static int sPopupCount = 0;
 
 /* --- минимальная packet-реализация поверх buffer (совместима сама с собой) --- */
@@ -108,9 +111,22 @@ void network_receive(u8 localIndex, UNUSED void* addr, u8* data, u16 dataLength)
         case PACKET_P2P_PUNCH_ACK:
             network_receive_punch_ack(&p);
             break;
+        case FAKE_PACKET_JOIN_DONE:
+            /* как network_receive_join в игре: хост-игрок создан, save_id
+             * вызван синхронно из обработки пакета (sRxAddr ещё валиден) */
+            if (gNetworkType == NT_CLIENT && !sJoinSimDone) {
+                gNetworkPlayers[1].connected = true;
+                gNetworkPlayers[1].type = NPT_SERVER;
+                gNetworkPlayers[1].globalIndex = 0;
+                gNetworkPlayers[1].localIndex = 1;
+                gNetworkSystemP2p.save_id(1, 777);
+                sJoinSimDone = 1;
+            }
+            break;
         case FAKE_PACKET_GAME:
             sGameRx++;
-            if (!p2p_is_punched(localIndex)) { sEarlyGameRx++; }
+            if (localIndex == UNKNOWN_LOCAL_INDEX) { sUnknownGameRx++; }
+            else if (!p2p_is_punched(localIndex)) { sEarlyGameRx++; }
             break;
         default:
             break;
@@ -132,6 +148,7 @@ static bool cond_host_punched(void) { return p2p_is_punched(1); }
 static bool cond_dummy(void) { return true; }
 
 int main(void) {
+    setvbuf(stdout, NULL, _IOLBF, 0);
     const unsigned int port = 17991;
     int pipeFds[2];
     if (pipe(pipeFds) != 0) { printf("FAIL: pipe\n"); return 1; }
@@ -145,7 +162,10 @@ int main(void) {
         configHostPort = 0;
         configJoinPort = port;
         snprintf(configJoinIp, sizeof(configJoinIp), "%s", "127.0.0.1");
-        gNetworkPlayers[0].type = NPT_SERVER;
+        /* как в игре до JOIN: локальный игрок ещё не создан сетевым слоем,
+         * слот 0 в таблице игроков — задел под self (type LOCAL);
+         * хост-игрок появится только после JOIN (симулируем ниже) */
+        gNetworkPlayers[0].type = NPT_LOCAL;
         gNetworkPlayers[0].globalIndex = 0;
 
         CHECK(gNetworkSystemP2p.initialize(NT_CLIENT, false), "child initialize");
@@ -155,11 +175,23 @@ int main(void) {
         int rc = gNetworkSystemP2p.send(0, NULL, joinPkt, sizeof(joinPkt));
         CHECK(rc == 0, "child sends join to host slot 0 before punch");
 
-        /* pump: update() шлёт PUNCH каждые 30 вызовов до ACK */
+        /* pump: update() шлёт PUNCH каждые 30 вызовов до ACK.
+         * До JOIN-completion хост ещё не привязан к слоту: punched хранится
+         * в отдельном host-состоянии транспорта, is_punched(0) его и читает. */
         pump_until(cond_child_punched, 600, 5000);
         sChildPunched = p2p_is_punched(0);
-        CHECK(sChildPunched, "child punched to host");
+        CHECK(sChildPunched, "child punched to host (pre-bind host state)");
         CHECK(p2p_session_token() != 0, "child learned session token");
+
+        /* привязка хоста к слоту произойдёт по FAKE_PACKET_JOIN_DONE от
+         * родителя (внутри network_receive) — ждём и проверяем перенос */
+        for (int i = 0; i < 600 && !sJoinSimDone; i++) {
+            gNetworkSystemP2p.update();
+            usleep(5000);
+        }
+        CHECK(sJoinSimDone, "child processed simulated JOIN (host slot bound)");
+        CHECK(p2p_is_punched(1), "host punched state transferred to host slot on save_id");
+        CHECK(p2p_is_punched(0), "host still punched via slot query");
 
         /* ждём игровой пакет от хоста (хост шлёт только после своего punch'а) */
         pump_until(cond_child_game, 600, 5000);
@@ -171,7 +203,8 @@ int main(void) {
         CHECK(written == (ssize_t)sizeof(token), "child wrote token to pipe");
         close(pipeFds[1]);
         gNetworkSystemP2p.shutdown(false);
-        printf("[p2p child] checks=%d failures=%d popups=%d\n", sChecks, sFailures, sPopupCount);
+        printf("[p2p child] checks=%d failures=%d popups=%d unknownGameRx=%d\n", sChecks, sFailures, sPopupCount, sUnknownGameRx);
+        fflush(stdout);
         _exit(sFailures == 0 ? 0 : 1);
     }
 
@@ -205,7 +238,10 @@ int main(void) {
     pump_until(cond_host_punched, 600, 5000);
     CHECK(p2p_is_punched(1), "host punched after exchange");
 
-    /* после punch'а игровой пакет проходит */
+    /* после punch'а: сначала JOIN-симуляция для ребёнка, затем игровой */
+    u8 joinDonePkt[1] = { FAKE_PACKET_JOIN_DONE };
+    rc = gNetworkSystemP2p.send(1, NULL, joinDonePkt, sizeof(joinDonePkt));
+    CHECK(rc == 0, "host sends join-done to child");
     rc = gNetworkSystemP2p.send(1, NULL, gamePkt, sizeof(gamePkt));
     CHECK(rc == 0, "host sends game packet after punch");
 

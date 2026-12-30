@@ -5,8 +5,9 @@
 
 void network_send_area_request(struct NetworkPlayer* fromNp, struct NetworkPlayer* toNp) {
     gNetworkRequestLocationTimer = 0;
-    if (gNetworkType == NT_SERVER && toNp == gNetworkPlayerLocal) {
-        // requesting server's area, send it immediately
+    if (toNp == gNetworkPlayerLocal) {
+        // requesting our own area (P2P phase 4: any role, not just host):
+        // send it immediately instead of a packet to ourselves
         network_send_area(fromNp);
         return;
     }

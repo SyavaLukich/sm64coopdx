@@ -221,7 +221,7 @@ void network_send_download_request(u64 offset) {
     packet_init(&p, PACKET_DOWNLOAD_REQUEST, true, PLMT_NONE);
     packet_write(&p, &offset, sizeof(u64));
 
-    network_send_to((gNetworkPlayerServer != NULL) ? gNetworkPlayerServer->localIndex : 0, &p);
+    network_send_to(network_host_local_index(), &p);
 
     LOG_INFO("Requesting group: %llu [ %llu <---> %llu ]", (offset / GROUP_SIZE), offset, offset + GROUP_SIZE);
 }
@@ -361,7 +361,7 @@ void network_receive_download(struct Packet* p) {
 
     SOFT_ASSERT(gNetworkType == NT_CLIENT);
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
-        if (gNetworkPlayerServer == NULL || gNetworkPlayerServer->localIndex != p->localIndex) {
+        if (network_host_local_index() != p->localIndex) {
             LOG_ERROR("Received download from known local index '%d'", p->localIndex);
             return;
         }

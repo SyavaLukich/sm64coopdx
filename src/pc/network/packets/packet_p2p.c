@@ -38,7 +38,11 @@ void network_receive_punch(struct Packet* p) {
     packet_read(p, &token, sizeof(u64));
     LOG_INFO("received punch from %d", p->localIndex);
     if (p2p_on_punch_received(p->localIndex, token)) {
-        network_send_punch_ack(p->localIndex);
+        /* UNKNOWN — отправитель ещё не привязан к слоту (хост у клиента до
+         * JOIN): отвечаем через слот 0, который транспорт роуыит на
+         * endpoint ненавязанного собеседника (sHostAddr / sRxAddr). */
+        u8 replyIndex = (p->localIndex < MAX_PLAYERS) ? p->localIndex : 0;
+        network_send_punch_ack(replyIndex);
     }
 }
 

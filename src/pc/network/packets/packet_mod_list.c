@@ -119,7 +119,7 @@ void network_receive_mod_list(struct Packet* p) {
     SOFT_ASSERT(gNetworkType == NT_CLIENT);
 
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
-        if (gNetworkPlayerServer == NULL || gNetworkPlayerServer->localIndex != p->localIndex) {
+        if (network_host_local_index() != p->localIndex) {
             LOG_ERROR("Received mod list from known local index '%d'", p->localIndex);
             return;
         }
@@ -162,7 +162,7 @@ void network_receive_mod_list_entry(struct Packet* p) {
 
     // make sure it was sent by the server
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
-        if (gNetworkPlayerServer == NULL || gNetworkPlayerServer->localIndex != p->localIndex) {
+        if (network_host_local_index() != p->localIndex) {
             LOG_ERROR("Received download from known local index '%d'", p->localIndex);
             return;
         }
@@ -258,7 +258,7 @@ void network_receive_mod_list_file(struct Packet* p) {
     SOFT_ASSERT(gNetworkType == NT_CLIENT);
 
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
-        if (gNetworkPlayerServer == NULL || gNetworkPlayerServer->localIndex != p->localIndex) {
+        if (network_host_local_index() != p->localIndex) {
             LOG_ERROR("Received download from known local index '%d'", p->localIndex);
             return;
         }
@@ -313,7 +313,7 @@ void network_receive_mod_list_done(struct Packet* p) {
     SOFT_ASSERT(gNetworkType == NT_CLIENT);
 
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
-        if (gNetworkPlayerServer == NULL || gNetworkPlayerServer->localIndex != p->localIndex) {
+        if (network_host_local_index() != p->localIndex) {
             LOG_ERROR("Received download from known local index '%d'", p->localIndex);
             return;
         }

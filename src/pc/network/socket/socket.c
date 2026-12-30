@@ -229,6 +229,22 @@ static bool ns_socket_match_addr(void* addr1, void* addr2) {
     return !memcmp(addr1, addr2, sizeof(struct sockaddr_in6));
 }
 
+static char* ns_socket_get_endpoint_str(u8 localIndex) {
+    static char endpoint_str[64] = { 0 };
+    if (localIndex >= MAX_PLAYERS) { return NULL; }
+    static const struct sockaddr_in6 zeroAddr = { 0 };
+    struct sockaddr_in6* addr = &sAddr[localIndex];
+    if (memcmp(addr, &zeroAddr, sizeof(zeroAddr)) == 0) { return NULL; }
+    char ip[INET6_ADDRSTRLEN];
+    if (inet_ntop(AF_INET6, &addr->sin6_addr, ip, sizeof(ip)) == NULL) { return NULL; }
+    if (strchr(ip, ':') != NULL) {
+        snprintf(endpoint_str, sizeof(endpoint_str), "[%s]:%u", ip, (unsigned int)ntohs(addr->sin6_port));
+    } else {
+        snprintf(endpoint_str, sizeof(endpoint_str), "%s:%u", ip, (unsigned int)ntohs(addr->sin6_port));
+    }
+    return endpoint_str;
+}
+
 static void ns_socket_update(void) {
     if (gNetworkType == NT_NONE) { return; }
     do {
@@ -284,6 +300,7 @@ struct NetworkSystem gNetworkSystemSocket = {
     .clear_id         = ns_socket_clear_id,
     .dup_addr         = ns_socket_dup_addr,
     .match_addr       = ns_socket_match_addr,
+    .get_endpoint_str = ns_socket_get_endpoint_str,
     .update           = ns_socket_update,
     .send             = ns_socket_send,
     .get_lobby_id     = ns_socket_get_lobby_id,

@@ -41,8 +41,6 @@ enum PacketType {
     PACKET_PONG,
     PACKET_UNUSED_23,
 
-    PACKET_CHANGE_LEVEL,
-    PACKET_CHANGE_AREA,
     PACKET_LEVEL_AREA_REQUEST,
     PACKET_LEVEL_REQUEST,
     PACKET_LEVEL,
@@ -80,6 +78,11 @@ enum PacketType {
 
     PACKET_P2P_PUNCH,
     PACKET_P2P_PUNCH_ACK,
+
+    // P2P phase 4: host signaling (peer endpoints / join / kick leftovers)
+    PACKET_PEER_ENDPOINTS,
+    PACKET_PEER_JOINED,
+    PACKET_PEER_LEFT,
 
     ///
     PACKET_CUSTOM = 255,
@@ -286,13 +289,11 @@ void network_send_ping(struct NetworkPlayer* toNp);
 void network_receive_ping(struct Packet* p);
 void network_receive_pong(struct Packet* p);
 
-// packet_change_level.c
+// packet_change_level.c (P2P phase 4: local-only, no wire packet anymore)
 void network_send_change_level(void);
-void network_receive_change_level(struct Packet* p);
 
-// packet_change_area.c
+// packet_change_area.c (P2P phase 4: local-only, no wire packet anymore)
 void network_send_change_area(void);
-void network_receive_change_area(struct Packet* p);
 
 // packet_level_area_request.c
 void network_send_level_area_request(struct NetworkPlayer* fromNp, struct NetworkPlayer* toNp);
@@ -380,6 +381,14 @@ void network_receive_lua_sync_table(struct Packet* p);
 // packet_request_failed.c
 void network_send_request_failed(struct NetworkPlayer* toNp, u8 requestType);
 void network_receive_request_failed(struct Packet* p);
+
+// packet_peer.c (P2P phase 4: host-distributed peer signaling)
+void network_send_peer_endpoints(u8 toLocalIndex);
+void network_receive_peer_endpoints(struct Packet* p);
+void network_send_peer_joined(struct NetworkPlayer* np);
+void network_receive_peer_joined(struct Packet* p);
+void network_send_peer_left(u8 globalIndex);
+void network_receive_peer_left(struct Packet* p);
 
 // packet_p2p.c
 void network_send_punch(u8 localIndex);
