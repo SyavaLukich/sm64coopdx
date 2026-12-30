@@ -1,28 +1,19 @@
-/* CBMC-модель бага network_forget_all_reliable (baseline-баг #1).
+/* CBMC-модель network_forget_all_reliable (packet_reliable.c).
  *
- * Настоящий код (packet_reliable.c):
- *   void network_forget_all_reliable(void) {
- *       node = head;
- *       while (node != NULL) {
- *           next = node->next;
- *           if (!node->p.keepSendingAfterDisconnect) {
- *               remove_node_from_list(head);   // <-- head, а не node!
- *           }
- *           node = next;
- *       }
- *   }
+ * История: в фазе 0 модель демонстрировала baseline-баг #1 —
+ * функция удаляла remove_node_from_list(head) вместо (node),
+ * из-за чего keepSending-пакеты терялись, а обычные оставались
+ * (контрпример при keep={T,F,F}). Баг исправлен в фазе 1
+ * (remove_node_from_list(node)), модель обновлена под исправленный
+ * алгоритм и теперь должна показать VERIFICATION SUCCESSFUL.
+ * Живая регрессия на тот же баг — в harness_reliable.c
+ * (test_forget_all_keep_mix), она гоняется всегда.
  *
  * Модель абстрагирует список до членства (alive[]) и next-указателей,
- * сохраняя ровно эту семантику удаления: remove всегда снимает head.
+ * сохраняя семантику удаления: remove снимает именно текущий узел.
  * Утверждение: после forget_all выживают ровно узлы с
  * keepSendingAfterDisconnect == true.
- *
- * Контрпример при keep = {true, false, false}: удаляются head(A),
- * затем head(B); остаётся C, хотя C не-keep, а A потерян.
- * Ожидается: VERIFICATION FAILED (контрпример = демонстрация бага).
- * После исправления в фазе 3 (remove_node_from_list(node)) модель
- * должна показать VERIFICATION SUCCESSFUL — run.sh трактует это
- * как XPASS и попросит перенести проверку в harness_reliable.c.
+ * Ожидается: VERIFICATION SUCCESSFUL.
  */
 #include <stdbool.h>
 
@@ -41,10 +32,9 @@ int main(void) {
     while (node != -1) {
         int nxt = next_[node];
         if (!keeps[node]) {
-            /* remove_node_from_list(head): head уходит, остальные остаются */
-            int h = head;
-            head = next_[h];
-            alive[h] = false;
+            /* remove_node_from_list(node) */
+            alive[node] = false;
+            if (head == node) { head = next_[node]; }
         }
         node = nxt;
     }

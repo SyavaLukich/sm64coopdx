@@ -160,6 +160,27 @@ static void test_keep_sending_packet_survives(void) {
     ack_seq(sPkt.seqId);
 }
 
+static void test_forget_all_keep_mix(void) {
+    setup();
+    /* Регрессия на baseline-баг #1 фазы 0 (исправлен в фазе 1):
+     * forget_all должен удалять именно !keepSending узлы, а не head по очереди. */
+    packet_init(&sPkt, PACKET_CHAT, true, PLMT_NONE);
+    sPkt.localIndex = 1;
+    sPkt.sent = false;
+    sPkt.keepSendingAfterDisconnect = true;
+    network_remember_reliable(&sPkt);
+    u16 seqKeep = sPkt.seqId;
+    make_reliable(1, PACKET_CHAT);
+    make_reliable(1, PACKET_CHAT);
+
+    network_forget_all_reliable();
+    harness_set_clock(1010.0f);
+    network_update_reliable();
+    CHECK_EQ_U32(harness_send_to_count, 1, "forget_all keeps only the keepSending packet");
+    CHECK_EQ_U32(harness_last_send_seq_id, seqKeep, "survivor is the keepSending packet");
+    ack_seq(seqKeep);
+}
+
 static void test_unreliable_not_remembered(void) {
     setup();
     packet_init(&sPkt, PACKET_CHAT, false, PLMT_NONE);
@@ -178,6 +199,7 @@ int main(void) {
     test_forget_from_and_all();
     test_keep_sending_survives_single();
     test_keep_sending_packet_survives();
+    test_forget_all_keep_mix();
     test_unreliable_not_remembered();
     return harness_finish("reliable");
 }

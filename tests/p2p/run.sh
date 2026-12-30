@@ -4,10 +4,9 @@
 # Что делает:
 #   1. Собирает harness'ы из настоящих сетевых .c файлов с ASan/UBSan
 #      (стабные заголовки в tests/p2p/stubs/ подменяют тяжёлые игровые).
-#   2. Запускает их; xfail-бинарники (harness_reliable_bug,
-#      harness_ordered_oob) фиксируют известные баги текущего кода:
-#      их падение — ожидаемо, а "внезапный" проход — повод перенести
-#      проверки в основные harness'ы.
+#   2. Запускает их. (xfail-бинарники фазы 0 воспроизводили два бага —
+#      forget_all и ordered OOB; оба исправлены в фазе 1, проверки
+#      переехали в основные harness'ы.)
 #   3. Если найден CBMC (PATH или tests/p2p/cbmc/bin/cbmc) — прогоняет
 #      модели из tests/p2p/cbmc/. Нет CBMC — секция пропускается.
 #
@@ -60,24 +59,6 @@ build_and_run() {
     fi
 }
 
-build_and_run_xfail() {
-    name=$1; shift
-    bin="$BUILD/$name"
-    echo "== build $name (xfail) =="
-    if ! $CC $CFLAGS "$@" $LIBS -o "$bin"; then
-        echo "BUILD FAIL: $name"
-        FAILURES=$((FAILURES + 1))
-        return
-    fi
-    echo "== run $name (xfail: падение ожидаемо, см. комментарий в .c) =="
-    if "$bin"; then
-        echo "XPASS: $name — баг, похоже, исправлен! Перенесите проверки в основной harness."
-        FAILURES=$((FAILURES + 1))
-    else
-        echo "XFAIL (expected): $name"
-    fi
-}
-
 run_fanalyzer() {
     out=tests/p2p/fanalyzer_baseline.txt
     echo "== gcc -fanalyzer baseline -> $out =="
@@ -109,9 +90,10 @@ run_cbmc() {
         return
     fi
     echo "== CBMC: $cbmc_bin ($($cbmc_bin --version | head -1)) =="
-    # cbmc_mapping / cbmc_packet_rw — инварианты должны ДОКАЗАТЬСЯ.
-    # cbmc_reliable_list — модель бага forget_all: ожидается контрпример.
-    for spec in "cbmc_mapping:ok" "cbmc_packet_rw:ok" "cbmc_reliable_list:counterexample"; do
+    # Все три модели — инварианты должны ДОКАЗАТЬСЯ.
+    # (cbmc_reliable_list раньше показывала контрпример бага forget_all;
+    #  после фикса фазы 1 модель обновлена и ждёт SUCCESS.)
+    for spec in "cbmc_mapping:ok" "cbmc_packet_rw:ok" "cbmc_reliable_list:ok"; do
         model=${spec%%:*}; expect=${spec##*:}
         echo "-- $model (expect: $expect) --"
         out=$("$cbmc_bin" "tests/p2p/cbmc/$model.c" --bounds-check --pointer-check --unwind 20 2>&1)
@@ -145,14 +127,12 @@ build_and_run harness_mapping   tests/p2p/harness_mapping.c   "$COMMON" "$MAP"
 build_and_run harness_reliable  tests/p2p/harness_reliable.c  "$COMMON" "$REL" "$RW"
 build_and_run harness_ordered   tests/p2p/harness_ordered.c   "$COMMON" "$ORD"
 build_and_run harness_sync_id   tests/p2p/harness_sync_id.c   "$COMMON" "$SYN"
-build_and_run_xfail harness_reliable_bug  tests/p2p/harness_reliable_bug.c  "$COMMON" "$REL" "$RW"
-build_and_run_xfail harness_ordered_oob   tests/p2p/harness_ordered_oob.c   "$COMMON" "$ORD"
 
 run_cbmc
 
 echo ""
 if [ "$FAILURES" -eq 0 ]; then
-    echo "ALL GREEN (включая ожидаемые падения xfail)"
+    echo "ALL GREEN"
     exit 0
 else
     echo "FAILURES: $FAILURES"

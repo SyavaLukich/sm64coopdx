@@ -20,7 +20,7 @@ Harness'ы компилируют **настоящие** сетевые `.c` с�
 `network_send_to`/`packet_process` — в `harness_common.c`.
 Приём пакета моделируется как в игре: `cursor = 3` (network.c:420).
 
-## XFAIL — подтверждённые баги текущего кода (падение ожидаемо)
+## XFAIL — подтверждённые баги фазы 0 (ИСПРАВЛЕНО в фазе 1)
 
 1. **`network_forget_all_reliable` удаляет не те узлы** (`packet_reliable.c:47-61`):
    цикл всегда вызывает `remove_node_from_list(head)`, а не `(node)`.
@@ -28,11 +28,13 @@ Harness'ы компилируют **настоящие** сетевые `.c` с�
    а обычный остаётся. Воспроизведено: `harness_reliable_bug` —
    после forget_all выживает seq=3 вместо keepSending seq=1.
    Та же семантика смоделирована в `cbmc/cbmc_reliable_list.c`
-   (контрпример при keep={T,F,F}). Фикс — фаза 3 плана (mesh disconnect-cleanup).
+   (контрпример при keep={T,F,F}). **Исправлено в фазе 1** (`remove_node_from_list(node)`),
+   регрессия — `test_forget_all_keep_mix` в `harness_reliable.c`.
 2. **OOB в ordered-таблице при `globalId == MAX_PLAYERS`** (`packet_ordered.c:125`,
    проверка `> MAX_PLAYERS` в add/clear/clear_table пропускает 16):
    UBSan — `index 16 out of bounds for type 'OrderedPacketTable *[16]'`.
-   Воспроизведено: `harness_ordered_oob`. Фикс — фаза 3 (`>= MAX_PLAYERS`).
+   Воспроизведено: `harness_ordered_oob`. **Исправлено в фазе 1** (`>= MAX_PLAYERS` во всех
+   трёх guard'ах), регрессия — `test_global_id_at_max_dropped` в `harness_ordered.c`.
 
 ## Наблюдения (зафиксированы тестами как baseline-поведение)
 

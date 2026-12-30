@@ -118,11 +118,23 @@ static void test_clear_table(void) {
     CHECK_EQ_U32(harness_processed_count, 1, "stale buffered seq not processed after clear");
 }
 
+static void test_global_id_at_max_dropped(void) {
+    setup();
+    /* Baseline-баг #2 фазы 0 исправлен в фазе 1: fromGlobalId == MAX_PLAYERS
+     * дропается, а не пишет за пределы orderedPacketTable[16]. */
+    add_packet(MAX_PLAYERS, 1, 1, 0xEE);
+    CHECK_EQ_U32(harness_processed_count, 0, "fromGlobalId == MAX_PLAYERS dropped");
+    packet_ordered_clear_table(MAX_PLAYERS, 1);
+    packet_ordered_clear(MAX_PLAYERS);
+    CHECK_EQ_U32(harness_processed_count, 0, "clear at MAX_PLAYERS is a safe no-op");
+}
+
 int main(void) {
     test_in_order_and_reorder();
     test_groups_and_senders_independent();
     test_timeout_clears_table();
     test_clear_table();
+    test_global_id_at_max_dropped();
     packet_ordered_clear_all(); /* без утечек таблиц (ASan leak check) */
     return harness_finish("ordered");
 }

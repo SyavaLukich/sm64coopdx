@@ -22,27 +22,25 @@
 |---|---|
 | `harness_packet_rw.c` | `packet_read_write.c`: round-trip всех типов, границы `PACKET_LENGTH=3000`, хэш, duplicate, ordered-заголовок |
 | `harness_reliable.c` | `packet_reliable.c`: remember/ACK/resend, исчерпание попыток, forget_* |
-| `harness_reliable_bug.c` | **xfail**: баг `network_forget_all_reliable` (удаляет head) |
 | `harness_ordered.c` | `packet_ordered.c`: переупорядочивание, дубли, timeout-clear |
-| `harness_ordered_oob.c` | **xfail**: OOB при `globalId == MAX_PLAYERS` |
 | `harness_mapping.c` | `network_utils.c`: биекция local<->global для всех self=0..15 |
 | `harness_sync_id.c` | `sync_object.c`: блоки syncId по 4096 на игрока |
 | `harness_common.{c,h}` | стаб-рантайм: глобалы, часы, перехват отправки/обработки, hmap |
 | `stubs/` | минимальные замены игровых заголовков (types.h, area.h, debuglog.h, misc.h, ...) |
 | `cbmc/cbmc_packet_rw.c` | CBMC: границы буфера пакетов (модель guard-логики) |
 | `cbmc/cbmc_mapping.c` | CBMC: биекция маппинга индексов |
-| `cbmc/cbmc_reliable_list.c` | CBMC: контрпример бага forget_all |
+| `cbmc/cbmc_reliable_list.c` | CBMC: модель forget_all (баг фазы 0, исправлен в фазе 1) |
 | `cbmc/fetch_cbmc.sh` | скачать CBMC с GitHub releases в `cbmc/bin/` |
 | `fanalyzer_baseline.txt` | baseline `-fanalyzer` (генерируется `--fanalyzer`) |
 | `BASELINE.md` | отчёт фазы 0: что зелёно, известные баги, пробелы песочницы |
 
-## Семантика xfail
+## Про xfail (фаза 0 -> фаза 1)
 
-`*_bug.c` / `*_oob.c` фиксируют известные баги текущего кода.
-run.sh ожидает их **падение**; если бинарник вдруг зазеленеет (баг
-исправили) — run.sh падает с XPASS и просит перенести проверки
-в основной harness. Это намеренно: фиксы фаз 1–3 должны явно
-обновлять тесты.
+В фазе 0 два бага были зафиксированы отдельными xfail-бинарниками
+(`harness_reliable_bug`, `harness_ordered_oob`). В фазе 1 баги
+исправлены в коде игры, а проверки переехали в основные harness'ы
+(`test_forget_all_keep_mix`, `test_global_id_at_max_dropped`) —
+теперь это обычные регрессионные тесты.
 
 ## Подробности
 
