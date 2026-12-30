@@ -230,9 +230,9 @@ void packet_receive(struct Packet* p) {
 }
 
 bool packet_spoofed(struct Packet* p, u8 globalIndex) {
-    // P2P phase 3: always verify (the old requireServerBroadcast exemption
-    // for relay-style transports is gone; unknown senders were already
-    // refused above for non-handshake packet types).
+    // P2P phase 3: always verify (the old relay-transport broadcast
+    // exemption is gone; unknown senders were already refused above
+    // for non-handshake packet types).
     if (p->localIndex == UNKNOWN_LOCAL_INDEX) { return false; }
     if (p->localIndex >= MAX_PLAYERS) { return true; }
 

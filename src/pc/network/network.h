@@ -35,8 +35,6 @@ extern struct MarioState gMarioStates[];
 #endif
 
 enum NetworkSystemType {
-    NS_SOCKET,
-    NS_COOPNET,
     NS_P2P,
     NS_MAX,
 };
@@ -58,7 +56,6 @@ struct NetworkSystem {
     void (*get_lobby_id)(char* destination, u32 destLength);
     void (*get_lobby_secret)(char* destination, u32 destLength);
     void (*shutdown)(bool reconnecting);
-    bool requireServerBroadcast; // DEPRECATED (P2P phase 1): no longer consulted anywhere; removed in phase 7
     char* name;
 };
 

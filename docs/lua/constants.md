@@ -2232,9 +2232,8 @@
 ### [enum NetworkSystemType](#NetworkSystemType)
 | Identifier | Value |
 | :--------- | :---- |
-| NS_SOCKET | 0 |
-| NS_COOPNET | 1 |
-| NS_MAX | 2 |
+| NS_P2P | 0 |
+| NS_MAX | 1 |
 
 ### [enum PlayerInteractions](#PlayerInteractions)
 | Identifier | Value |

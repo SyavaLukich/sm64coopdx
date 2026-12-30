@@ -10,7 +10,7 @@
 #include "game/hardcoded.h"
 #include "game/object_helpers.h"
 #include "pc/lua/smlua_hooks.h"
-#include "pc/network/socket/socket.h"
+#include "pc/network/p2p/socket.h" // P2P phase 7: platform socket API moved here
 #include "lag_compensation.h"
 #ifdef DISCORD_SDK
 #include "pc/discord/discord.h"

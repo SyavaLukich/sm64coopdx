@@ -41,7 +41,7 @@
 #include "pc/configfile.h"
 #include "pc/network/network.h"
 #include "pc/lua/smlua.h"
-#include "pc/network/socket/socket.h"
+#include "pc/network/p2p/socket.h" // P2P phase 7: platform socket API moved here
 #include "bettercamera.h"
 #include "first_person_cam.h"
 
@@ -1640,12 +1640,11 @@ void update_mario_inputs(struct MarioState *m) {
 
     /* Developer stuff */
 #ifdef DEVELOPMENT
-    if (gNetworkSystem == &gNetworkSystemSocket) {
-        if (m->playerIndex == 0) {
-            if (m->action != ACT_DEBUG_FREE_MOVE && m->controller->buttonPressed & L_TRIG && m->controller->buttonDown & Z_TRIG) {
-                set_mario_action(m, ACT_DEBUG_FREE_MOVE, 0);
-                m->marioObj->oTimer = 0;
-            }
+    // P2P phase 7: was gated on the socket transport; P2P is the only one.
+    if (m->playerIndex == 0) {
+        if (m->action != ACT_DEBUG_FREE_MOVE && m->controller->buttonPressed & L_TRIG && m->controller->buttonDown & Z_TRIG) {
+            set_mario_action(m, ACT_DEBUG_FREE_MOVE, 0);
+            m->marioObj->oTimer = 0;
         }
     }
 #endif

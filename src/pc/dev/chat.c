@@ -1,5 +1,5 @@
 #include "pc/network/network.h"
-#include "pc/network/socket/socket.h"
+#include "pc/network/p2p/socket.h" // P2P phase 7: platform socket API moved here
 #include "pc/lua/smlua_hooks.h"
 #include "pc/djui/djui_language.h"
 #include "pc/djui/djui_chat_message.h"

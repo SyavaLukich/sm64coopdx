@@ -9,10 +9,9 @@
 
 #include "../network.h"
 
-extern struct NetworkSystem gNetworkSystemSocket;
-
-extern char gGetHostName[];
-
+// P2P phase 7: socket/coopnet transports deleted. This header now only
+// carries the platform socket API used by the P2P transport.
+// (gGetHostName is declared in network.h since phase 6.)
 SOCKET socket_initialize(void);
 void socket_shutdown(SOCKET socket);
 

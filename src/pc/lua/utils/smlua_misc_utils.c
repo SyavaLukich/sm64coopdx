@@ -36,10 +36,6 @@
 #include "pc/discord/discord.h"
 #endif
 
-#ifdef COOPNET
-#include "pc/network/coopnet/coopnet.h"
-#endif
-
 static struct DateTime sDateTime;
 
 ///
@@ -521,15 +517,9 @@ const char* get_local_discord_id(void) {
 }
 
 const char* get_coopnet_id(UNUSED s8 localIndex) {
-#ifdef COOPNET
-    if (!gNetworkSystem || gNetworkSystem != &gNetworkSystemCoopNet) { return "-1"; }
-    if (localIndex < 0 || localIndex >= MAX_PLAYERS) { return "-1"; }
-    struct NetworkPlayer* np = &gNetworkPlayers[localIndex];
-    if (np == NULL || !np->connected) { return "-1"; }
-    return gNetworkSystem->get_id_str(np->localIndex);
-#else
+    // P2P phase 7: the coopnet transport is deleted; the Lua API entry is
+    // kept for compatibility and always reports "no coopnet id".
     return "-1";
-#endif
 }
 
 ///

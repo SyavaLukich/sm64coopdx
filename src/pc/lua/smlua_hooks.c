@@ -14,7 +14,7 @@
 #include "pc/debug_context.h"
 #include "pc/network/network.h"
 #include "pc/network/network_player.h"
-#include "pc/network/socket/socket.h"
+#include "pc/network/p2p/socket.h" // P2P phase 7: platform socket API moved here
 #include "pc/chat_commands.h"
 #include "pc/pc_main.h"
 #include "pc/djui/djui_lua_profiler.h"

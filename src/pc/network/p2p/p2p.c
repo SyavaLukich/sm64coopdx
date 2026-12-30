@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include "../socket/socket.h"
+#include "socket.h" // platform socket API (moved here in phase 7)
 #include "pc/configfile.h"
 #include "pc/debuglog.h"
 #include "pc/djui/djui_popup.h"
@@ -569,7 +569,6 @@ struct NetworkSystem gNetworkSystemP2p = {
     .get_lobby_id     = ns_p2p_get_lobby_id,
     .get_lobby_secret = ns_p2p_get_lobby_secret,
     .shutdown         = ns_p2p_shutdown,
-    .requireServerBroadcast = false, // DEPRECATED-поле: mesh шлёт пир↔пир (фаза 1)
     .name             = "P2P",
 };
 

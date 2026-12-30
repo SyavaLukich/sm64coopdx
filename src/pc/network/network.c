@@ -1,5 +1,5 @@
 #include "p2p/p2p.h"
-#include "socket/socket.h" // platform socket types only (SOCKET_ERROR); transport itself is gone in phase 6
+#include "p2p/socket.h" // platform socket types only (SOCKET_ERROR)
 #include <stdio.h>
 #include "network.h"
 #include "object_fields.h"
@@ -73,7 +73,6 @@ u8 gDebugPacketOnBuffer = 0;
 u32 gNetworkStartupTimer = 0;
 u32 sNetworkReconnectTimer = 0;
 u32 sNetworkRehostTimer = 0;
-enum NetworkSystemType sNetworkReconnectType = NS_P2P;
 
 struct ServerSettings gServerSettings = {
     .playerInteractions = PLAYER_INTERACTIONS_SOLID,
@@ -95,14 +94,10 @@ struct NametagsSettings gNametagsSettings = {
     .showSelfTag = false,
 };
 
-void network_set_system(enum NetworkSystemType nsType) {
+void network_set_system(UNUSED enum NetworkSystemType nsType) {
     network_forget_all_reliable();
 
-    // P2P phase 6: NS_P2P is the only transport left in the build
-    // (NS_SOCKET/NS_COOPNET enum values go away in phase 7).
-    if (nsType != NS_P2P) {
-        LOG_ERROR("Unknown network system: %d (only NS_P2P remains)", nsType);
-    }
+    // P2P phase 7: NS_P2P is the only transport that exists.
     gNetworkSystem = &gNetworkSystemP2p;
 }
 
@@ -442,7 +437,6 @@ void network_reset_reconnect_and_rehost(void) {
     gNetworkStartupTimer = 0;
     sNetworkReconnectTimer = 0;
     sNetworkRehostTimer = 0;
-    sNetworkReconnectType = NS_SOCKET;
 }
 
 void network_reconnect_begin(void) {
@@ -451,14 +445,6 @@ void network_reconnect_begin(void) {
     }
 
     sNetworkReconnectTimer = 2 * 30;
-
-#ifdef COOPNET
-    sNetworkReconnectType = (gNetworkSystem == &gNetworkSystemCoopNet)
-                          ? NS_COOPNET
-                          : NS_SOCKET;
-#else
-    sNetworkReconnectType = NS_SOCKET;
-#endif
 
     network_shutdown(false, false, false, true);
 
@@ -469,13 +455,7 @@ static void network_reconnect_update(void) {
     if (sNetworkReconnectTimer <= 0) { return; }
     if (--sNetworkReconnectTimer != 0) { return; }
 
-    if (sNetworkReconnectType == NS_SOCKET) {
-        network_set_system(NS_SOCKET);
-    } else if (sNetworkReconnectType == NS_COOPNET) {
-        network_set_system(NS_COOPNET);
-    } else if (sNetworkReconnectType == NS_P2P) {
-        network_set_system(NS_P2P);
-    }
+    network_set_system(NS_P2P);
 
     network_init(NT_CLIENT, true);
 
@@ -543,14 +523,6 @@ static void network_update_area_timer(void) {
     }
 }
 
-#ifdef COOPNET
-void network_update_coopnet(void) {
-    if (gNetworkType != NT_NONE) { return; }
-    if (!ns_coopnet_is_connected()) { return; }
-    ns_coopnet_update();
-}
-#endif
-
 void network_update(void) {
     if (gNetworkStartupTimer > 0) {
         gNetworkStartupTimer--;
@@ -558,10 +530,6 @@ void network_update(void) {
 
     network_rehost_update();
     network_reconnect_update();
-
-#ifdef COOPNET
-    network_update_coopnet();
-#endif
 
     // check for level loaded event
     if (networkLoadingLevel < LOADING_LEVEL_THRESHOLD) {
@@ -684,9 +652,9 @@ void network_shutdown(bool sendLeaving, bool exiting, bool popup, bool reconnect
     }
     gNetworkPlayerServer = NULL;
 
-    if (sNetworkReconnectTimer <= 0 || sNetworkReconnectType != NS_COOPNET) {
-        gNetworkType = NT_NONE;
-    }
+    // P2P phase 7: reconnect is always P2P (the persistent-lobby transport
+    // is gone), so the network type resets unconditionally.
+    gNetworkType = NT_NONE;
 
     if (exiting) { return; }
 

@@ -499,3 +499,50 @@ peer↔peer трафик на NS_P2P работает только после pu
 - Живой UI/хост/джойн в песочнице проверить нельзя (нет дисплея) —
   на машине пользователя: хост из меню, инвайт в панели, джойн по
   инвайту в direct-join и по Discord.
+
+## Фаза 7. Удаление старых транспортов (ядро; выполнена)
+
+- **Файлы удалены из репозитория:** `src/pc/network/socket/`,
+  `src/pc/network/coopnet/`, `lib/coopnet/` (17 бинарных/заголовочных
+  файлов). Платформенные `socket_linux.{c,h}`/`socket_windows.{c,h}` и
+  `socket.h` переехали в `src/pc/network/p2p/` (P2P-транспорт на них
+  опирается; `socket.h` теперь только платформенный API —
+  `gNetworkSystemSocket`/`gGetHostName` декларации оттуда убраны).
+  Include'ы в `mario.c`, `chat.c`, `chat_commands.c`, `smlua_hooks.c`,
+  `network_player.c`, `network.c`, `p2p.c` перенаправлены.
+- **`network.h`:** из `NetworkSystemType` удалены `NS_SOCKET`/
+  `NS_COOPNET` (остались `NS_P2P=0`, `NS_MAX=1`); из `NetworkSystem`
+  удалено мёртвое поле `requireServerBroadcast` (+инициализатор в p2p).
+- **`network.c`:** `network_set_system` — безусловный выбор P2P;
+  переменная `sNetworkReconnectType` и coopnet-ветки reconnect удалены
+  (reconnect всегда P2P; `gNetworkType` при shutdown сбрасывается
+  безусловно — персистентного лобби больше нет); `network_update_coopnet`
+  удалён.
+- **`smlua_misc_utils.c`:** coopnet-ветки вырезаны; `get_coopnet_id()`
+  (Lua API) сохранён и всегда возвращает `"-1"`.
+- **Lua-константы перегенерированы** `autogen/convert_constants.py`
+  (дифф — только NS-строки: `NS_P2P=0`, `NS_MAX=1`; синхронизированы
+  `smlua_constants_autogen.c`, `docs/lua/constants.md`,
+  `autogen/lua_definitions/constants.lua`).
+- **Отклонение от плана (п.5): `headlessServer` НЕ удалён.** Посылка
+  плана «headless больше нет» неверна: CLI `--headless` жив
+  (`pc_main.c` пропускает выбор графического бэкенда), а поле
+  ServerSettings прячет игрока хоста для выделенного сервера
+  (`packet_player.c` не шлёт от него игрока, `obj_behaviors.c` не
+  взаимодействует с ним). Удаление поля было бы регрессией
+  выделенных серверов, проверка фазы 7 (`grep` по enum/транспортным
+  символам) его не требует.
+
+Проверка фазы 7 (ядро):
+
+- `grep -rn "NS_SOCKET|NS_COOPNET|COOPNET|gNetworkServerAddr|requireServerBroadcast" src Makefile`
+  — **пусто** (проверка из плана).
+- `./tests/p2p/run.sh` — **ALL GREEN** (58/629/22/25/148/13).
+- `-fanalyzer` — baseline без изменений: 12.
+- Полная сборка: EXIT=0, SHA256
+  `71fba852f5a4e11b7f6d91d600391ae62d26fcaebd2e4521ce2e364310f10d62`.
+- Отдельным следующим коммитом — опциональный механический ренейминг
+  `NT_SERVER/NT_CLIENT` → `NT_HOST/NT_PEER` и родственных имён
+  (п.4 плана). CBMC в песочнице недоступен (бинарника нет) — проверка
+  переименования: полная сборка + harness'ы + fanalyzer; значения
+  enum'ов при ренейминге не меняются, проводной формат не затронут.
