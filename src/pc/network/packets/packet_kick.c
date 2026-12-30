@@ -22,8 +22,12 @@ void network_receive_kick(struct Packet* p) {
         return;
     }
 
-    if (network_player_any_connected() && gNetworkPlayers[p->localIndex].type != NPT_SERVER) {
-        LOG_ERROR("Kick came from non-server... refuse!");
+    // P2P phase 3: only the host (globalIndex 0) may kick. Before anyone is
+    // connected (join handshake) kicks are still accepted, as before.
+    bool fromHost = (p->localIndex != UNKNOWN_LOCAL_INDEX
+        && network_global_index_from_local(p->localIndex) == 0);
+    if (!fromHost && network_player_any_connected()) {
+        LOG_ERROR("Kick came from non-host... refuse!");
         return;
     }
 

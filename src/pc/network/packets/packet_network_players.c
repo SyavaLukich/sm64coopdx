@@ -82,8 +82,12 @@ void network_receive_network_players(struct Packet *p) {
         LOG_ERROR("received list of clients as a non-client");
         return;
     }
-    if (network_player_any_connected() && gNetworkPlayers[p->localIndex].type != NPT_SERVER) {
-        LOG_ERROR("list of clients came from non-server... refuse!");
+    // P2P phase 3: player lists only come from the host (globalIndex 0).
+    // Before anyone is connected (join handshake) they are still accepted.
+    bool fromHost = (p->localIndex != UNKNOWN_LOCAL_INDEX
+        && network_global_index_from_local(p->localIndex) == 0);
+    if (!fromHost && network_player_any_connected()) {
+        LOG_ERROR("list of clients came from non-host... refuse!");
         return;
     }
     u8 connectedCount = 0;

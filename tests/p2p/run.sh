@@ -29,6 +29,7 @@ MAP=src/pc/network/network_utils.c
 SYN=src/pc/network/sync_object.c
 P2PT=src/pc/network/p2p/p2p.c
 P2PP=src/pc/network/packets/packet_p2p.c
+PKT=src/pc/network/packets/packet.c
 
 INCLUDES="-I$STUBS -Iinclude -Isrc -I."
 # -fno-sanitize=alignment: в существующем коде есть невыровненные доступы
@@ -67,9 +68,9 @@ run_fanalyzer() {
     {
         echo "# gcc -fanalyzer baseline (фаза 0). Сгенерировано tests/p2p/run.sh --fanalyzer"
         echo "# $( $CC --version | head -1 )"
-        echo "# Файлы: packet_read_write.c packet_reliable.c packet_ordered.c network_utils.c sync_object.c p2p.c packet_p2p.c"
+        echo "# Файлы: packet_read_write.c packet_reliable.c packet_ordered.c network_utils.c sync_object.c p2p.c packet_p2p.c packet.c"
         echo "# Предупреждения существующего кода — НЕ чинятся в фазе 0, это baseline для следующих фаз."
-        for f in "$RW" "$REL" "$ORD" "$MAP" "$SYN" "$P2PT" "$P2PP"; do
+        for f in "$RW" "$REL" "$ORD" "$MAP" "$SYN" "$P2PT" "$P2PP" "$PKT"; do
             echo ""
             echo "### $f"
             $CC -std=gnu11 -O1 -Wall -Wextra -Wno-unused-parameter -fanalyzer $INCLUDES -c "$f" -o /dev/null 2>&1

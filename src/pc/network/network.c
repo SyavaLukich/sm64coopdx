@@ -64,7 +64,6 @@ bool gNetworkAreaLoaded = false;
 bool gNetworkAreaSyncing = true;
 u32 gNetworkAreaTimerClock = 0;
 u32 gNetworkAreaTimer = 0;
-void* gNetworkServerAddr = NULL;
 bool gNetworkSentJoin = false;
 u16 gNetworkRequestLocationTimer = 0;
 
@@ -154,10 +153,6 @@ bool network_init(enum NetworkType inNetworkType, bool reconnecting) {
         djui_popup_create(DLANG(NOTIF, DISCONNECT_CLOSED), 2);
         return false;
     }
-    if (gNetworkServerAddr != NULL) {
-        free(gNetworkServerAddr);
-        gNetworkServerAddr = NULL;
-    }
 
     // set network type
     gNetworkType = inNetworkType;
@@ -245,6 +240,7 @@ bool network_allow_unknown_local_index(enum PacketType packetType) {
         || (packetType == PACKET_DOWNLOAD_REQUEST)
         || (packetType == PACKET_DOWNLOAD)
         || (packetType == PACKET_KEEP_ALIVE)
+        || (packetType == PACKET_JOIN)
         || (packetType == PACKET_P2P_PUNCH)
         || (packetType == PACKET_P2P_PUNCH_ACK)
         || (packetType == PACKET_DEBUG_SYNC)
@@ -422,7 +418,9 @@ void network_receive(u8 localIndex, void* addr, u8* data, u16 dataLength) {
         return;
     }
 
-    if (localIndex != UNKNOWN_LOCAL_INDEX && localIndex != 0) {
+    // P2P phase 3: host packets count as liveness too (NS_P2P puts the host
+    // in slot 0 on clients; self-packets never arrive via the transport).
+    if (localIndex != UNKNOWN_LOCAL_INDEX) {
         gNetworkPlayers[localIndex].lastReceived = clock_elapsed();
     }
 
@@ -615,7 +613,7 @@ void network_update(void) {
             bool inCredits = (np->currActNum == 99);
             if (gNetworkType == NT_SERVER && (npAny == NULL || inCredits)) {
                 // no NetworkPlayer in the level
-                network_send_sync_valid(np, np->currCourseNum, np->currActNum, np->currLevelNum, np->currAreaIndex, false);
+                network_send_sync_valid(np, np->currCourseNum, np->currActNum, np->currLevelNum, np->currAreaIndex);
                 return;
             }
 
@@ -685,10 +683,6 @@ void network_shutdown(bool sendLeaving, bool exiting, bool popup, bool reconnect
         if (gNetworkPlayerLocal != NULL && sendLeaving) { network_send_leaving(gNetworkPlayerLocal->globalIndex); }
         network_player_shutdown(popup);
         gNetworkSystem->shutdown(reconnecting);
-    }
-    if (gNetworkServerAddr != NULL) {
-        free(gNetworkServerAddr);
-        gNetworkServerAddr = NULL;
     }
     gNetworkPlayerServer = NULL;
 

@@ -213,40 +213,24 @@ void network_player_update(void) {
         //LOG_INFO("Ping %s: %u", np->name, np->ping / 2);
     }
 
-    if (gNetworkType == NT_SERVER) {
-        for (s32 i = 1; i < MAX_PLAYERS; i++) {
-            struct NetworkPlayer *np = &gNetworkPlayers[i];
-            if (!np->connected && i > 0) { continue; }
+    // P2P phase 3: mesh liveness — every peer pings everyone (loop above),
+    // drops silent peers on timeout and keepalives the rest. The host is
+    // just another peer here; losing it still ends the session on clients
+    // via network_player_disconnected(0) -> network_shutdown.
+    for (s32 i = 1; i < MAX_PLAYERS; i++) {
+        struct NetworkPlayer *np = &gNetworkPlayers[i];
+        if (!np->connected && i > 0) { continue; }
 
-            float elapsed = (clock_elapsed() - np->lastReceived);
-#ifdef DEVELOPMENT
-            if (elapsed > NETWORK_PLAYER_TIMEOUT && (gNetworkSystem != &gNetworkSystemSocket)) {
-#else
-            if (elapsed > NETWORK_PLAYER_TIMEOUT) {
-#endif
-                LOG_INFO("dropping player %d", i);
-                network_player_disconnected(i);
-                continue;
-            }
-            elapsed = (clock_elapsed() - np->lastSent);
-            if (elapsed > NETWORK_PLAYER_TIMEOUT / 3.0f) {
-                network_send_keep_alive(np->localIndex);
-            }
-        }
-    } else if (gNetworkType == NT_CLIENT && gNetworkSentJoin) {
-        struct NetworkPlayer *np = gNetworkPlayerServer;
-        if (!np->connected) { return; }
         float elapsed = (clock_elapsed() - np->lastReceived);
-
 #ifdef DEVELOPMENT
-        if (elapsed > NETWORK_PLAYER_TIMEOUT * 1.5f && (gNetworkSystem != &gNetworkSystemSocket)) {
+        if (elapsed > NETWORK_PLAYER_TIMEOUT && (gNetworkSystem != &gNetworkSystemSocket)) {
 #else
-        if (elapsed > NETWORK_PLAYER_TIMEOUT * 1.5f) {
+        if (elapsed > NETWORK_PLAYER_TIMEOUT) {
 #endif
-            LOG_INFO("dropping due to no server connectivity");
-            network_shutdown(false, false, true, false);
+            LOG_INFO("dropping player %d", i);
+            network_player_disconnected(np->globalIndex);
+            continue;
         }
-
         elapsed = (clock_elapsed() - np->lastSent);
         if (elapsed > NETWORK_PLAYER_TIMEOUT / 3.0f) {
             network_send_keep_alive(np->localIndex);

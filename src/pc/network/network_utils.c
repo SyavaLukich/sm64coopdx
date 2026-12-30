@@ -5,27 +5,40 @@
 #include "game/mario_misc.h"
 #include "pc/mods/mods.h"
 
+/* Mesh index mapping (P2P phase 3): the host is globalIndex 0 and every
+ * peer is localIndex 0 for itself. On peers the host occupies local slot 1,
+ * remaining globals shift by one around the local player's globalIndex.
+ * Same math as the old client/server split; the host identity mapping now
+ * falls out of selfGlobalIndex == 0 instead of a gNetworkType branch.
+ * (harness_mapping covers all self values 0..15.) */
 u8 network_global_index_from_local(u8 localIndex) {
-    if (gNetworkType == NT_SERVER) { return localIndex; }
+    if (gNetworkPlayerLocal == NULL) {
+        // Local player not created yet (e.g. host during early init):
+        // keep the historical identity fallback for the host role.
+        return (gNetworkType == NT_SERVER) ? localIndex : UNKNOWN_GLOBAL_INDEX;
+    }
 
-    if (gNetworkPlayerLocal == NULL) { return UNKNOWN_GLOBAL_INDEX; }
-    if (localIndex == 0) { return gNetworkPlayerLocal->globalIndex; } // me
-    if (localIndex == 1) { return 0; } // server
+    u8 selfGlobalIndex = gNetworkPlayerLocal->globalIndex;
+    if (localIndex == 0) { return selfGlobalIndex; } // me
+    if (selfGlobalIndex != 0 && localIndex == 1) { return 0; } // host
 
-    return localIndex - ((localIndex <= gNetworkPlayerLocal->globalIndex) ? 1 : 0);
+    return localIndex - ((localIndex <= selfGlobalIndex) ? 1 : 0);
 }
 
 u8 network_local_index_from_global(u8 globalIndex) {
-    if (gNetworkType == NT_SERVER) { return globalIndex; }
+    if (gNetworkPlayerLocal == NULL) {
+        return (gNetworkType == NT_SERVER) ? globalIndex : UNKNOWN_LOCAL_INDEX;
+    }
 
-    if (gNetworkPlayerLocal == NULL) { return UNKNOWN_LOCAL_INDEX; }
-    if (gNetworkPlayerLocal->globalIndex == globalIndex) { return 0; } // me
-    if (globalIndex == 0) { return 1; } // server
+    u8 selfGlobalIndex = gNetworkPlayerLocal->globalIndex;
+    if (selfGlobalIndex == globalIndex) { return 0; } // me
+    if (globalIndex == 0 && selfGlobalIndex != 0) { return 1; } // host
 
-    return globalIndex + ((globalIndex < gNetworkPlayerLocal->globalIndex) ? 1 : 0);
+    return globalIndex + ((globalIndex < selfGlobalIndex) ? 1 : 0);
 }
 
 bool network_is_server(void) {
+    // Name kept for compatibility; means "we are the host (globalIndex 0)".
     return gNetworkType == NT_SERVER;
 }
 

@@ -162,13 +162,6 @@ void packet_receive(struct Packet* p) {
         }
     }
 
-    // P2P phase 1: server-address check removed (no server relay anymore).
-    // TODO(phase 3): refuse packets from peers whose endpoint is not in the
-    // peer table (replaces gNetworkServerAddr semantics, docs/p2p_plan.md).
-    if (p->localIndex == UNKNOWN_LOCAL_INDEX && gNetworkType == NT_CLIENT) {
-        LOG_INFO("packet from unknown peer (phase 3 will validate endpoints), packetType: %d", packetType);
-    }
-
     // refuse packets from unknown players other than join request
     if (gNetworkType == NT_SERVER && p->localIndex == UNKNOWN_LOCAL_INDEX && !network_allow_unknown_local_index(packetType)) {
         if (gNetworkStartupTimer > 0) {
@@ -181,6 +174,28 @@ void packet_receive(struct Packet* p) {
         }
         LOG_INFO("refusing packet from unknown player, packetType: %d", packetType);
         return;
+    }
+
+    // P2P phase 3: endpoint validation. A packet must come from the endpoint
+    // bound to its localIndex slot in the transport peer table; senders the
+    // transport cannot identify are only allowed for handshake packet types
+    // (the NT_SERVER unknown handling above already refused the rest there,
+    // and PACKET_JOIN is allowlisted for the pre-join window on clients).
+    if (p->localIndex == UNKNOWN_LOCAL_INDEX) {
+        if (!network_allow_unknown_local_index(packetType)) {
+            LOG_INFO("refusing packet type %d from unknown peer", packetType);
+            return;
+        }
+    } else if (p->localIndex < MAX_PLAYERS && p->addr != NULL) {
+        void* expectedAddr = gNetworkSystem->dup_addr(p->localIndex);
+        if (expectedAddr != NULL) {
+            bool addrMatches = gNetworkSystem->match_addr(expectedAddr, p->addr);
+            free(expectedAddr);
+            if (!addrMatches) {
+                LOG_INFO("refusing packet type %d from mismatched endpoint", packetType);
+                return;
+            }
+        }
     }
 
     // check if we've already seen this packet
@@ -220,7 +235,9 @@ void packet_receive(struct Packet* p) {
 }
 
 bool packet_spoofed(struct Packet* p, u8 globalIndex) {
-    if (gNetworkSystem->requireServerBroadcast) { return false; }
+    // P2P phase 3: always verify (the old requireServerBroadcast exemption
+    // for relay-style transports is gone; unknown senders were already
+    // refused above for non-handshake packet types).
     if (p->localIndex == UNKNOWN_LOCAL_INDEX) { return false; }
     if (p->localIndex >= MAX_PLAYERS) { return true; }
 

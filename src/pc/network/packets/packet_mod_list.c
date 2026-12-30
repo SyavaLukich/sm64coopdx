@@ -130,10 +130,6 @@ void network_receive_mod_list(struct Packet* p) {
         return;
     }
 
-    if (gNetworkServerAddr == NULL) {
-        gNetworkServerAddr = network_duplicate_address(0);
-    }
-
     char version[MAX_VERSION_LENGTH] = { 0 };
     snprintf(version, MAX_VERSION_LENGTH, "%s", get_version());
     LOG_INFO("client has version: %s", version);

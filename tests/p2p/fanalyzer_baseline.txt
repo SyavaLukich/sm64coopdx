@@ -1,6 +1,6 @@
 # gcc -fanalyzer baseline (фаза 0). Сгенерировано tests/p2p/run.sh --fanalyzer
 # gcc (Debian 12.2.0-14+deb12u1) 12.2.0
-# Файлы: packet_read_write.c packet_reliable.c packet_ordered.c network_utils.c sync_object.c p2p.c packet_p2p.c
+# Файлы: packet_read_write.c packet_reliable.c packet_ordered.c network_utils.c sync_object.c p2p.c packet_p2p.c packet.c
 # Предупреждения существующего кода — НЕ чинятся в фазе 0, это baseline для следующих фаз.
 
 ### src/pc/network/packets/packet_read_write.c
@@ -992,3 +992,6 @@ src/pc/network/sync_object.c:388:29: warning: dereference of possibly-NULL 'so' 
 
 ### src/pc/network/packets/packet_p2p.c
 ### exit=0 src/pc/network/packets/packet_p2p.c
+
+### src/pc/network/packets/packet.c
+### exit=0 src/pc/network/packets/packet.c

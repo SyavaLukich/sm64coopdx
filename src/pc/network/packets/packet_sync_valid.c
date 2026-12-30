@@ -4,15 +4,16 @@
 //#define DISABLE_MODULE_LOG 1
 #include "pc/debuglog.h"
 
-void network_send_sync_valid(struct NetworkPlayer* toNp, s16 courseNum, s16 actNum, s16 levelNum, s16 areaIndex, bool informServer) {
+void network_send_sync_valid(struct NetworkPlayer* toNp, s16 courseNum, s16 actNum, s16 levelNum, s16 areaIndex) {
     bool wasSyncValid = (toNp->currLevelSyncValid && toNp->currAreaSyncValid);
 
     // set the NetworkPlayers sync valid
     toNp->currLevelSyncValid = true;
     toNp->currAreaSyncValid  = true;
 
-    if (gNetworkType == NT_SERVER && toNp == gNetworkPlayerLocal) {
-        // the player is the server, no need to send sync valid
+    if (toNp == gNetworkPlayerLocal) {
+        // marking ourselves sync valid locally: P2P phase 3 also applies to
+        // peers (previously only the host could be its own sync target)
         gNetworkAreaSyncing = false;
 
         // call hooks
@@ -33,7 +34,8 @@ void network_send_sync_valid(struct NetworkPlayer* toNp, s16 courseNum, s16 actN
     packet_write(&p, &areaIndex,      sizeof(s16));
     packet_write(&p, &myGlobalIndex,  sizeof(u8));
     packet_write(&p, &forGlobalIndex, sizeof(u8));
-    network_send_to((informServer ? gNetworkPlayerServer->localIndex : toNp->localIndex), &p);
+    // P2P phase 3: sent directly to the target peer (no inform-server detour)
+    network_send_to(toNp->localIndex, &p);
 
     LOG_INFO("tx sync valid");
 }
@@ -49,6 +51,12 @@ void network_receive_sync_valid(struct Packet* p) {
     packet_read(p, &forGlobalIndex, sizeof(u8));
 
     LOG_INFO("rx sync valid: from global %d, for global %d", fromGlobalIndex, forGlobalIndex);
+
+    // anti spoof: sender must be the player it claims to be
+    if (packet_spoofed(p, fromGlobalIndex)) {
+        LOG_ERROR("rx spoofed sync valid");
+        return;
+    }
 
     bool isOurSyncValid = (forGlobalIndex == gNetworkPlayerLocal->globalIndex);
     if (isOurSyncValid) {
@@ -74,11 +82,8 @@ void network_receive_sync_valid(struct Packet* p) {
         smlua_call_event_hooks(HOOK_ON_SYNC_VALID);
     }
 
-    // inform server
-    if (gNetworkType != NT_SERVER && fromGlobalIndex != gNetworkPlayerServer->globalIndex) {
-        LOG_INFO("informing server of sync valid");
-        network_send_sync_valid(np, courseNum, actNum, levelNum, areaIndex, true);
-    }
+    // P2P phase 3: no server mediation — the sender addressed us directly,
+    // and the player we just marked sync valid is the target itself.
 
     // we're no longer syncing
     gNetworkAreaSyncing = false;
