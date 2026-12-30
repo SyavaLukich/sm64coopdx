@@ -1,0 +1,21 @@
+#ifndef P2P_TEST_CONFIGFILE_H
+#define P2P_TEST_CONFIGFILE_H
+/* Замена src/pc/configfile.h: только то, что нужно network_player.h
+ * и network_utils.c. Формы PlayerPalette/PlayerPart — как в настоящих
+ * src/pc/configfile.h + src/game/player_palette.h. */
+#include <stdbool.h>
+#include <PR/ultratypes.h>
+
+#define MAX_CONFIG_STRING 64
+
+typedef u8 Color[3];
+
+enum PlayerPart {
+    PANTS, SHIRT, GLOVES, SHOES, HAIR, SKIN, CAP, EMBLEM, PLAYER_PART_MAX, METAL = CAP
+};
+
+struct PlayerPalette {
+    Color parts[PLAYER_PART_MAX];
+};
+
+#endif

@@ -1,0 +1,988 @@
+# gcc -fanalyzer baseline (фаза 0). Сгенерировано tests/p2p/run.sh --fanalyzer
+# gcc (Debian 12.2.0-14+deb12u1) 12.2.0
+# Файлы: packet_read_write.c packet_reliable.c packet_ordered.c network_utils.c sync_object.c
+# Предупреждения существующего кода — НЕ чинятся в фазе 0, это baseline для следующих фаз.
+
+### src/pc/network/packets/packet_read_write.c
+### exit=0 src/pc/network/packets/packet_read_write.c
+
+### src/pc/network/packets/packet_reliable.c
+src/pc/network/packets/packet_reliable.c: In function 'network_remember_reliable':
+src/pc/network/packets/packet_reliable.c:101:13: warning: dereference of possibly-NULL 'node' [CWE-690] [-Wanalyzer-possible-null-dereference]
+  101 |     node->p = *p;
+      |     ~~~~~~~~^~~~
+  'network_remember_reliable': events 1-8
+    |
+    |   96 |     if (!p->reliable) { return; }
+    |      |        ^
+    |      |        |
+    |      |        (1) following 'true' branch...
+    |   97 |     if (p->sent) { return; }
+    |      |        ~~~~~~~~
+    |      |        | |
+    |      |        | (2) ...to here
+    |      |        (3) following 'false' branch...
+    |   98 |     if (p->writeError) { return; }
+    |      |        ~~~~~~~~~~~~~~
+    |      |        | |
+    |      |        | (4) ...to here
+    |      |        (5) following 'false' branch...
+    |   99 | 
+    |  100 |     struct PacketLinkedList* node = calloc(1, sizeof(struct PacketLinkedList));
+    |      |                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                                     |
+    |      |                                     (6) ...to here
+    |      |                                     (7) this call could return NULL
+    |  101 |     node->p = *p;
+    |      |     ~~~~~~~~~~~~
+    |      |             |
+    |      |             (8) 'node' could be NULL: unchecked value from (7)
+    |
+### exit=0 src/pc/network/packets/packet_reliable.c
+
+### src/pc/network/packets/packet_ordered.c
+src/pc/network/packets/packet_ordered.c: In function 'packet_ordered_add':
+src/pc/network/packets/packet_ordered.c:44:8: warning: leak of '<unknown>' [CWE-401] [-Wanalyzer-malloc-leak]
+   44 |     if (p == NULL) { return; }
+      |        ^
+  'packet_ordered_add': events 1-3
+    |
+    |  122 | void packet_ordered_add(struct Packet* p) {
+    |      |      ^~~~~~~~~~~~~~~~~~
+    |      |      |
+    |      |      (1) entry to 'packet_ordered_add'
+    |  123 |     u8 globalId = p->orderedFromGlobalId;
+    |  124 |     if (globalId > MAX_PLAYERS) { return; }
+    |      |        ~
+    |      |        |
+    |      |        (2) following 'false' branch (when 'globalId <= 16')...
+    |  125 |     struct OrderedPacketTable* opt = orderedPacketTable[globalId];
+    |      |                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                                                        |
+    |      |                                                        (3) ...to here
+    |
+  'packet_ordered_add': events 4-6
+    |
+    |  129 |     while (opt != NULL) {
+    |      |                ^
+    |      |                |
+    |      |                (4) following 'true' branch (when 'opt' is non-NULL)...
+    |  130 |         if (opt->groupId == p->orderedGroupId) {
+    |      |             ~~~~~~~~~~~~
+    |      |                |
+    |      |                (5) ...to here
+    |  131 |             // found a matching group
+    |  132 |             packet_ordered_add_to_table(opt, p);
+    |      |             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |             |
+    |      |             (6) calling 'packet_ordered_add_to_table' from 'packet_ordered_add'
+    |
+    +--> 'packet_ordered_add_to_table': event 7
+           |
+           |   67 | static void packet_ordered_add_to_table(struct OrderedPacketTable* opt, struct Packet* p) {
+           |      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |             |
+           |      |             (7) entry to 'packet_ordered_add_to_table'
+           |
+         'packet_ordered_add_to_table': event 8
+           |
+           |src/pc/network/packets/../network.h:33:38:
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                      ^
+           |      |                                      |
+           |      |                                      (8) following 'false' branch (when 'opt' is non-NULL)...
+src/pc/network/packets/packet_ordered.c:69:5: note: in expansion of macro 'SOFT_ASSERT'
+           |   69 |     SOFT_ASSERT(opt != NULL);
+           |      |     ^~~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': event 9
+           |
+           |   70 |     SOFT_ASSERT(opt->fromGlobalId == p->orderedFromGlobalId);
+           |      |                 ~~~^~~~~~~~~~~~~~
+           |      |                    |
+           |      |                    (9) ...to here
+src/pc/network/packets/../network.h:33:41: note: in definition of macro 'SOFT_ASSERT'
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                         ^~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': event 10
+           |
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                      ^
+           |      |                                      |
+           |      |                                      (10) following 'false' branch...
+src/pc/network/packets/packet_ordered.c:70:5: note: in expansion of macro 'SOFT_ASSERT'
+           |   70 |     SOFT_ASSERT(opt->fromGlobalId == p->orderedFromGlobalId);
+           |      |     ^~~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': event 11
+           |
+           |   71 |     SOFT_ASSERT(opt->groupId == p->orderedGroupId);
+           |      |                 ~~~^~~~~~~~~
+           |      |                    |
+           |      |                    (11) ...to here
+src/pc/network/packets/../network.h:33:41: note: in definition of macro 'SOFT_ASSERT'
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                         ^~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': event 12
+           |
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                      ^
+           |      |                                      |
+           |      |                                      (12) following 'false' branch...
+src/pc/network/packets/packet_ordered.c:71:5: note: in expansion of macro 'SOFT_ASSERT'
+           |   71 |     SOFT_ASSERT(opt->groupId == p->orderedGroupId);
+           |      |     ^~~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': events 13-18
+           |
+           |   73 |     if (p->orderedSeqId < opt->processSeqId) {
+           |      |        ~~^~~~~~~~~~~~~~
+           |      |        | |
+           |      |        | (13) ...to here
+           |      |        (14) following 'false' branch...
+           |......
+           |   79 |     if (p->orderedSeqId == opt->processSeqId) {
+           |      |        ~  
+           |      |        |
+           |      |        (15) ...to here
+           |      |        (16) following 'false' branch...
+           |......
+           |   89 |     struct OrderedPacketList* opl = opt->packets;
+           |      |                               ~~~
+           |      |                               |
+           |      |                               (17) ...to here
+           |......
+           |  105 |     opl = calloc(1, sizeof(struct OrderedPacketList));
+           |      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |           |
+           |      |           (18) allocated here
+           |
+         'packet_ordered_add_to_table': events 19-20
+           |
+           |  114 |     opl->next = NULL;
+           |      |               ^
+           |      |               |
+           |      |               (19) assuming 'opl' is non-NULL
+           |......
+           |  119 |     packet_ordered_check_for_processing(opt);
+           |      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |     |
+           |      |     (20) calling 'packet_ordered_check_for_processing' from 'packet_ordered_add_to_table'
+           |
+           +--> 'packet_ordered_check_for_processing': events 21-22
+                  |
+                  |   26 | static void packet_ordered_check_for_processing(struct OrderedPacketTable* opt) {
+                  |      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                  |      |             |
+                  |      |             (21) entry to 'packet_ordered_check_for_processing'
+                  |......
+                  |   44 |     if (p == NULL) { return; }
+                  |      |        ~     
+                  |      |        |
+                  |      |        (22) following 'true' branch (when 'p' is NULL)...
+                  |
+                'packet_ordered_check_for_processing': event 23
+                  |
+                  |cc1:
+                  | (23): ...to here
+                  |
+           <------+
+           |
+         'packet_ordered_add_to_table': event 24
+           |
+           |  119 |     packet_ordered_check_for_processing(opt);
+           |      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |     |
+           |      |     (24) returning to 'packet_ordered_add_to_table' from 'packet_ordered_check_for_processing'
+           |
+    <------+
+    |
+  'packet_ordered_add': events 25-26
+    |
+    |   44 |     if (p == NULL) { return; }
+    |      |        ~     
+    |      |        |
+    |      |        (26) '<unknown>' leaks here; was allocated at (18)
+    |......
+    |  132 |             packet_ordered_add_to_table(opt, p);
+    |      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |             |
+    |      |             (25) returning to 'packet_ordered_add' from 'packet_ordered_add_to_table'
+    |
+src/pc/network/packets/packet_ordered.c: In function 'packet_ordered_add_to_table':
+src/pc/network/packets/packet_ordered.c:114:15: warning: dereference of possibly-NULL 'opl' [CWE-690] [-Wanalyzer-possible-null-dereference]
+  114 |     opl->next = NULL;
+      |               ^
+  'packet_ordered_add': events 1-3
+    |
+    |  122 | void packet_ordered_add(struct Packet* p) {
+    |      |      ^~~~~~~~~~~~~~~~~~
+    |      |      |
+    |      |      (1) entry to 'packet_ordered_add'
+    |  123 |     u8 globalId = p->orderedFromGlobalId;
+    |  124 |     if (globalId > MAX_PLAYERS) { return; }
+    |      |        ~
+    |      |        |
+    |      |        (2) following 'false' branch (when 'globalId <= 16')...
+    |  125 |     struct OrderedPacketTable* opt = orderedPacketTable[globalId];
+    |      |                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                                                        |
+    |      |                                                        (3) ...to here
+    |
+  'packet_ordered_add': events 4-6
+    |
+    |  129 |     while (opt != NULL) {
+    |      |                ^
+    |      |                |
+    |      |                (4) following 'true' branch (when 'opt' is non-NULL)...
+    |  130 |         if (opt->groupId == p->orderedGroupId) {
+    |      |             ~~~~~~~~~~~~
+    |      |                |
+    |      |                (5) ...to here
+    |  131 |             // found a matching group
+    |  132 |             packet_ordered_add_to_table(opt, p);
+    |      |             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |             |
+    |      |             (6) calling 'packet_ordered_add_to_table' from 'packet_ordered_add'
+    |
+    +--> 'packet_ordered_add_to_table': event 7
+           |
+           |   67 | static void packet_ordered_add_to_table(struct OrderedPacketTable* opt, struct Packet* p) {
+           |      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |             |
+           |      |             (7) entry to 'packet_ordered_add_to_table'
+           |
+         'packet_ordered_add_to_table': event 8
+           |
+           |src/pc/network/packets/../network.h:33:38:
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                      ^
+           |      |                                      |
+           |      |                                      (8) following 'false' branch (when 'opt' is non-NULL)...
+src/pc/network/packets/packet_ordered.c:69:5: note: in expansion of macro 'SOFT_ASSERT'
+           |   69 |     SOFT_ASSERT(opt != NULL);
+           |      |     ^~~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': event 9
+           |
+           |   70 |     SOFT_ASSERT(opt->fromGlobalId == p->orderedFromGlobalId);
+           |      |                 ~~~^~~~~~~~~~~~~~
+           |      |                    |
+           |      |                    (9) ...to here
+src/pc/network/packets/../network.h:33:41: note: in definition of macro 'SOFT_ASSERT'
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                         ^~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': event 10
+           |
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                      ^
+           |      |                                      |
+           |      |                                      (10) following 'false' branch...
+src/pc/network/packets/packet_ordered.c:70:5: note: in expansion of macro 'SOFT_ASSERT'
+           |   70 |     SOFT_ASSERT(opt->fromGlobalId == p->orderedFromGlobalId);
+           |      |     ^~~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': event 11
+           |
+           |   71 |     SOFT_ASSERT(opt->groupId == p->orderedGroupId);
+           |      |                 ~~~^~~~~~~~~
+           |      |                    |
+           |      |                    (11) ...to here
+src/pc/network/packets/../network.h:33:41: note: in definition of macro 'SOFT_ASSERT'
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                         ^~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': event 12
+           |
+           |   33 | #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed soft assert at line %d", __LINE__); return; } }
+           |      |                                      ^
+           |      |                                      |
+           |      |                                      (12) following 'false' branch...
+src/pc/network/packets/packet_ordered.c:71:5: note: in expansion of macro 'SOFT_ASSERT'
+           |   71 |     SOFT_ASSERT(opt->groupId == p->orderedGroupId);
+           |      |     ^~~~~~~~~~~
+           |
+         'packet_ordered_add_to_table': events 13-18
+           |
+           |   73 |     if (p->orderedSeqId < opt->processSeqId) {
+           |      |        ~~^~~~~~~~~~~~~~
+           |      |        | |
+           |      |        | (13) ...to here
+           |      |        (14) following 'false' branch...
+           |......
+           |   79 |     if (p->orderedSeqId == opt->processSeqId) {
+           |      |        ~  
+           |      |        |
+           |      |        (15) ...to here
+           |      |        (16) following 'false' branch...
+           |......
+           |   89 |     struct OrderedPacketList* opl = opt->packets;
+           |      |                               ~~~
+           |      |                               |
+           |      |                               (17) ...to here
+           |......
+           |  105 |     opl = calloc(1, sizeof(struct OrderedPacketList));
+           |      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |           |
+           |      |           (18) this call could return NULL
+           |
+         'packet_ordered_add_to_table': event 19
+           |
+           |  114 |     opl->next = NULL;
+           |      |               ^
+           |      |               |
+           |      |               (19) 'opl' could be NULL: unchecked value from (18)
+           |
+src/pc/network/packets/packet_ordered.c: In function 'packet_ordered_add':
+src/pc/network/packets/packet_ordered.c:151:23: warning: dereference of possibly-NULL 'opt' [CWE-690] [-Wanalyzer-possible-null-dereference]
+  151 |     opt->fromGlobalId = p->orderedFromGlobalId;
+      |     ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~
+  'packet_ordered_add': events 1-4
+    |
+    |  124 |     if (globalId > MAX_PLAYERS) { return; }
+    |      |        ^
+    |      |        |
+    |      |        (1) following 'false' branch (when 'globalId <= 16')...
+    |  125 |     struct OrderedPacketTable* opt = orderedPacketTable[globalId];
+    |      |                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                                                        |
+    |      |                                                        (2) ...to here
+    |......
+    |  141 |     opt = malloc(sizeof(struct OrderedPacketTable));
+    |      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |           |
+    |      |           (3) this call could return NULL
+    |......
+    |  151 |     opt->fromGlobalId = p->orderedFromGlobalId;
+    |      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                       |
+    |      |                       (4) 'opt' could be NULL: unchecked value from (3)
+    |
+### exit=0 src/pc/network/packets/packet_ordered.c
+
+### src/pc/network/network_utils.c
+### exit=0 src/pc/network/network_utils.c
+
+### src/pc/network/sync_object.c
+src/pc/network/sync_object.c: In function 'sync_objects_clear':
+src/pc/network/sync_object.c:71:76: warning: leak of '<unknown>' [CWE-401] [-Wanalyzer-malloc-leak]
+   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+      |                                                                            ^~~~~~~~~~~~~~~~~~~~~~
+  'sync_objects_clear': event 1
+    |
+    |   67 | void sync_objects_clear(void) {
+    |      |      ^~~~~~~~~~~~~~~~~~
+    |      |      |
+    |      |      (1) entry to 'sync_objects_clear'
+    |
+  'sync_objects_clear': events 2-4
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                              ^
+    |      |                                                              |
+    |      |                                                              (2) following 'true' branch (when 'so' is non-NULL)...
+    |   72 |         sync_object_forget(so->id);
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~                            
+    |      |         |
+    |      |         (3) ...to here
+    |      |         (4) calling 'sync_object_forget' from 'sync_objects_clear'
+    |
+    +--> 'sync_object_forget': events 5-6
+           |
+           |   77 | void sync_object_forget(u32 syncId) {
+           |      |      ^~~~~~~~~~~~~~~~~~
+           |      |      |
+           |      |      (5) entry to 'sync_object_forget'
+           |   78 |     struct SyncObject* so = sync_object_get(syncId);
+           |   79 |     if (!so) { return; }
+           |      |        ~
+           |      |        |
+           |      |        (6) following 'true' branch (when 'so' is NULL)...
+           |
+         'sync_object_forget': event 7
+           |
+           |cc1:
+           | (7): ...to here
+           |
+    <------+
+    |
+  'sync_objects_clear': event 8
+    |
+    |   72 |         sync_object_forget(so->id);
+    |      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |         |
+    |      |         (8) returning to 'sync_objects_clear' from 'sync_object_forget'
+    |
+  'sync_objects_clear': events 9-11
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                              ^
+    |      |                                                              |
+    |      |                                                              (9) following 'true' branch (when 'so' is non-NULL)...
+    |   72 |         sync_object_forget(so->id);
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~                            
+    |      |         |
+    |      |         (10) ...to here
+    |      |         (11) calling 'sync_object_forget' from 'sync_objects_clear'
+    |
+    +--> 'sync_object_forget': events 12-14
+           |
+           |   77 | void sync_object_forget(u32 syncId) {
+           |      |      ^~~~~~~~~~~~~~~~~~
+           |      |      |
+           |      |      (12) entry to 'sync_object_forget'
+           |......
+           |  106 |     struct SyncObjectForgetEntry* newEntry = calloc(1, sizeof(struct SyncObjectForgetEntry));
+           |      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                                              |
+           |      |                                              (13) allocated here
+           |  107 |     newEntry->so = so;
+           |      |     ~~~~~~~~~~~~~~~~~
+           |      |                  |
+           |      |                  (14) assuming 'newEntry' is non-NULL
+           |
+    <------+
+    |
+  'sync_objects_clear': events 15-16
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                                            ~~~~~~~~~~~~~~~~~~~~~~
+    |      |                                                                            |
+    |      |                                                                            (16) '<unknown>' leaks here; was allocated at (13)
+    |   72 |         sync_object_forget(so->id);
+    |      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |         |
+    |      |         (15) returning to 'sync_objects_clear' from 'sync_object_forget'
+    |
+src/pc/network/sync_object.c: In function 'sync_object_forget':
+src/pc/network/sync_object.c:87:42: warning: leak of '<unknown>' [CWE-401] [-Wanalyzer-malloc-leak]
+   87 |             so->lastReliablePacket.error = true;
+      |                                          ^
+  'sync_objects_clear': event 1
+    |
+    |   67 | void sync_objects_clear(void) {
+    |      |      ^~~~~~~~~~~~~~~~~~
+    |      |      |
+    |      |      (1) entry to 'sync_objects_clear'
+    |
+  'sync_objects_clear': events 2-4
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                              ^
+    |      |                                                              |
+    |      |                                                              (2) following 'true' branch (when 'so' is non-NULL)...
+    |   72 |         sync_object_forget(so->id);
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~                            
+    |      |         |
+    |      |         (3) ...to here
+    |      |         (4) calling 'sync_object_forget' from 'sync_objects_clear'
+    |
+    +--> 'sync_object_forget': events 5-6
+           |
+           |   77 | void sync_object_forget(u32 syncId) {
+           |      |      ^~~~~~~~~~~~~~~~~~
+           |      |      |
+           |      |      (5) entry to 'sync_object_forget'
+           |   78 |     struct SyncObject* so = sync_object_get(syncId);
+           |      |                             ~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                             |
+           |      |                             (6) calling 'sync_object_get' from 'sync_object_forget'
+           |
+           +--> 'sync_object_get': events 7-9
+                  |
+                  |  217 | struct SyncObject* sync_object_get(u32 syncId) {
+                  |      |                    ^~~~~~~~~~~~~~~
+                  |      |                    |
+                  |      |                    (7) entry to 'sync_object_get'
+                  |  218 |     if (syncId == 0) { return NULL; }
+                  |      |        ~            
+                  |      |        |
+                  |      |        (8) following 'false' branch (when 'syncId != 0')...
+                  |  219 |     return hmap_get(sSoMap, syncId);
+                  |      |            ~~~~~~~~~~~~~~~~~~~~~~~~
+                  |      |            |
+                  |      |            (9) ...to here
+                  |
+           <------+
+           |
+         'sync_object_forget': events 10-17
+           |
+           |   78 |     struct SyncObject* so = sync_object_get(syncId);
+           |      |                             ^~~~~~~~~~~~~~~~~~~~~~~
+           |      |                             |
+           |      |                             (10) returning to 'sync_object_forget' from 'sync_object_get'
+           |   79 |     if (!so) { return; }
+           |      |        ~                     
+           |      |        |
+           |      |        (11) following 'false' branch (when 'so' is non-NULL)...
+           |   80 |     if (so->forgetting) { return; }
+           |      |        ~~~~~~~~~~~~~~~       
+           |      |        |  |
+           |      |        |  (12) ...to here
+           |      |        (13) following 'false' branch...
+           |......
+           |   83 |     if (so != NULL && so->o != NULL && so->o->oSyncID < SYNC_ID_BLOCK_SIZE) {
+           |      |                       ~~~~~  
+           |      |                         |
+           |      |                         (14) ...to here
+           |......
+           |  106 |     struct SyncObjectForgetEntry* newEntry = calloc(1, sizeof(struct SyncObjectForgetEntry));
+           |      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                                              |
+           |      |                                              (15) allocated here
+           |  107 |     newEntry->so = so;
+           |      |     ~~~~~~~~~~~~~~~~~        
+           |      |                  |
+           |      |                  (16) assuming 'newEntry' is non-NULL
+           |  108 |     newEntry->forgetTimer = FORGET_TIMEOUT;
+           |  109 |     if (sForgetList == NULL) {
+           |      |        ~                     
+           |      |        |
+           |      |        (17) following 'false' branch...
+           |
+         'sync_object_forget': event 18
+           |
+           |cc1:
+           | (18): ...to here
+           |
+    <------+
+    |
+  'sync_objects_clear': event 19
+    |
+    |   72 |         sync_object_forget(so->id);
+    |      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |         |
+    |      |         (19) returning to 'sync_objects_clear' from 'sync_object_forget'
+    |
+  'sync_objects_clear': events 20-22
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                              ^
+    |      |                                                              |
+    |      |                                                              (20) following 'true' branch (when 'so' is non-NULL)...
+    |   72 |         sync_object_forget(so->id);
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~                            
+    |      |         |
+    |      |         (21) ...to here
+    |      |         (22) calling 'sync_object_forget' from 'sync_objects_clear'
+    |
+    +--> 'sync_object_forget': event 23
+           |
+           |   77 | void sync_object_forget(u32 syncId) {
+           |      |      ^~~~~~~~~~~~~~~~~~
+           |      |      |
+           |      |      (23) entry to 'sync_object_forget'
+           |
+         'sync_object_forget': events 24-26
+           |
+           |   83 |     if (so != NULL && so->o != NULL && so->o->oSyncID < SYNC_ID_BLOCK_SIZE) {
+           |      |                    ^
+           |      |                    |
+           |      |                    (24) following 'true' branch...
+           |   84 |         u32 syncId2 = so->o->oSyncID;
+           |   85 |         struct SyncObject* so2 = sync_object_get(syncId2);
+           |      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                                  |
+           |      |                                  (25) ...to here
+           |      |                                  (26) calling 'sync_object_get' from 'sync_object_forget'
+           |
+           +--> 'sync_object_get': events 27-29
+                  |
+                  |  217 | struct SyncObject* sync_object_get(u32 syncId) {
+                  |      |                    ^~~~~~~~~~~~~~~
+                  |      |                    |
+                  |      |                    (27) entry to 'sync_object_get'
+                  |  218 |     if (syncId == 0) { return NULL; }
+                  |      |        ~            
+                  |      |        |
+                  |      |        (28) following 'false' branch (when 'syncId != 0')...
+                  |  219 |     return hmap_get(sSoMap, syncId);
+                  |      |            ~~~~~~~~~~~~~~~~~~~~~~~~
+                  |      |            |
+                  |      |            (29) ...to here
+                  |
+           <------+
+           |
+         'sync_object_forget': events 30-31
+           |
+           |   85 |         struct SyncObject* so2 = sync_object_get(syncId2);
+           |      |                                  ^~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                                  |
+           |      |                                  (30) returning to 'sync_object_forget' from 'sync_object_get'
+           |   86 |         if (so == so2) {
+           |      |            ~                      
+           |      |            |
+           |      |            (31) following 'true' branch (when 'so == so2')...
+           |
+         'sync_object_forget': event 32
+           |
+           |   87 |             so->lastReliablePacket.error = true;
+           |      |                                          ^
+           |      |                                          |
+           |      |                                          (32) ...to here
+           |
+         'sync_object_forget': event 33
+           |
+           |   87 |             so->lastReliablePacket.error = true;
+           |      |                                          ^
+           |      |                                          |
+           |      |                                          (33) '<unknown>' leaks here; was allocated at (15)
+           |
+src/pc/network/sync_object.c:100:24: warning: leak of '<unknown>' [CWE-401] [-Wanalyzer-malloc-leak]
+  100 |         so->o->oSyncID = 0;
+      |         ~~~~~~~~~~~~~~~^~~
+  'sync_objects_clear': event 1
+    |
+    |   67 | void sync_objects_clear(void) {
+    |      |      ^~~~~~~~~~~~~~~~~~
+    |      |      |
+    |      |      (1) entry to 'sync_objects_clear'
+    |
+  'sync_objects_clear': events 2-4
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                              ^
+    |      |                                                              |
+    |      |                                                              (2) following 'true' branch (when 'so' is non-NULL)...
+    |   72 |         sync_object_forget(so->id);
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~                            
+    |      |         |
+    |      |         (3) ...to here
+    |      |         (4) calling 'sync_object_forget' from 'sync_objects_clear'
+    |
+    +--> 'sync_object_forget': events 5-6
+           |
+           |   77 | void sync_object_forget(u32 syncId) {
+           |      |      ^~~~~~~~~~~~~~~~~~
+           |      |      |
+           |      |      (5) entry to 'sync_object_forget'
+           |   78 |     struct SyncObject* so = sync_object_get(syncId);
+           |      |                             ~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                             |
+           |      |                             (6) calling 'sync_object_get' from 'sync_object_forget'
+           |
+           +--> 'sync_object_get': events 7-9
+                  |
+                  |  217 | struct SyncObject* sync_object_get(u32 syncId) {
+                  |      |                    ^~~~~~~~~~~~~~~
+                  |      |                    |
+                  |      |                    (7) entry to 'sync_object_get'
+                  |  218 |     if (syncId == 0) { return NULL; }
+                  |      |        ~            
+                  |      |        |
+                  |      |        (8) following 'false' branch (when 'syncId != 0')...
+                  |  219 |     return hmap_get(sSoMap, syncId);
+                  |      |            ~~~~~~~~~~~~~~~~~~~~~~~~
+                  |      |            |
+                  |      |            (9) ...to here
+                  |
+           <------+
+           |
+         'sync_object_forget': events 10-17
+           |
+           |   78 |     struct SyncObject* so = sync_object_get(syncId);
+           |      |                             ^~~~~~~~~~~~~~~~~~~~~~~
+           |      |                             |
+           |      |                             (10) returning to 'sync_object_forget' from 'sync_object_get'
+           |   79 |     if (!so) { return; }
+           |      |        ~                     
+           |      |        |
+           |      |        (11) following 'false' branch (when 'so' is non-NULL)...
+           |   80 |     if (so->forgetting) { return; }
+           |      |        ~~~~~~~~~~~~~~~       
+           |      |        |  |
+           |      |        |  (12) ...to here
+           |      |        (13) following 'false' branch...
+           |......
+           |   83 |     if (so != NULL && so->o != NULL && so->o->oSyncID < SYNC_ID_BLOCK_SIZE) {
+           |      |                       ~~~~~  
+           |      |                         |
+           |      |                         (14) ...to here
+           |......
+           |  106 |     struct SyncObjectForgetEntry* newEntry = calloc(1, sizeof(struct SyncObjectForgetEntry));
+           |      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                                              |
+           |      |                                              (15) allocated here
+           |  107 |     newEntry->so = so;
+           |      |     ~~~~~~~~~~~~~~~~~        
+           |      |                  |
+           |      |                  (16) assuming 'newEntry' is non-NULL
+           |  108 |     newEntry->forgetTimer = FORGET_TIMEOUT;
+           |  109 |     if (sForgetList == NULL) {
+           |      |        ~                     
+           |      |        |
+           |      |        (17) following 'false' branch...
+           |
+         'sync_object_forget': event 18
+           |
+           |cc1:
+           | (18): ...to here
+           |
+    <------+
+    |
+  'sync_objects_clear': event 19
+    |
+    |   72 |         sync_object_forget(so->id);
+    |      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |         |
+    |      |         (19) returning to 'sync_objects_clear' from 'sync_object_forget'
+    |
+  'sync_objects_clear': events 20-22
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                              ^
+    |      |                                                              |
+    |      |                                                              (20) following 'true' branch (when 'so' is non-NULL)...
+    |   72 |         sync_object_forget(so->id);
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~                            
+    |      |         |
+    |      |         (21) ...to here
+    |      |         (22) calling 'sync_object_forget' from 'sync_objects_clear'
+    |
+    +--> 'sync_object_forget': events 23-26
+           |
+           |   77 | void sync_object_forget(u32 syncId) {
+           |      |      ^~~~~~~~~~~~~~~~~~
+           |      |      |
+           |      |      (23) entry to 'sync_object_forget'
+           |......
+           |   99 |     if (so->o) {
+           |      |        ~
+           |      |        |
+           |      |        (24) following 'true' branch...
+           |  100 |         so->o->oSyncID = 0;
+           |      |         ~~~~~~~~~~~~~~~~~~
+           |      |                        |
+           |      |                        (25) ...to here
+           |      |                        (26) '<unknown>' leaks here; was allocated at (15)
+           |
+src/pc/network/sync_object.c:106:46: warning: leak of '<unknown>' [CWE-401] [-Wanalyzer-malloc-leak]
+  106 |     struct SyncObjectForgetEntry* newEntry = calloc(1, sizeof(struct SyncObjectForgetEntry));
+      |                                              ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  'sync_objects_clear': event 1
+    |
+    |   67 | void sync_objects_clear(void) {
+    |      |      ^~~~~~~~~~~~~~~~~~
+    |      |      |
+    |      |      (1) entry to 'sync_objects_clear'
+    |
+  'sync_objects_clear': events 2-4
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                              ^
+    |      |                                                              |
+    |      |                                                              (2) following 'true' branch (when 'so' is non-NULL)...
+    |   72 |         sync_object_forget(so->id);
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~                            
+    |      |         |
+    |      |         (3) ...to here
+    |      |         (4) calling 'sync_object_forget' from 'sync_objects_clear'
+    |
+    +--> 'sync_object_forget': events 5-6
+           |
+           |   77 | void sync_object_forget(u32 syncId) {
+           |      |      ^~~~~~~~~~~~~~~~~~
+           |      |      |
+           |      |      (5) entry to 'sync_object_forget'
+           |   78 |     struct SyncObject* so = sync_object_get(syncId);
+           |      |                             ~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                             |
+           |      |                             (6) calling 'sync_object_get' from 'sync_object_forget'
+           |
+           +--> 'sync_object_get': events 7-9
+                  |
+                  |  217 | struct SyncObject* sync_object_get(u32 syncId) {
+                  |      |                    ^~~~~~~~~~~~~~~
+                  |      |                    |
+                  |      |                    (7) entry to 'sync_object_get'
+                  |  218 |     if (syncId == 0) { return NULL; }
+                  |      |        ~            
+                  |      |        |
+                  |      |        (8) following 'false' branch (when 'syncId != 0')...
+                  |  219 |     return hmap_get(sSoMap, syncId);
+                  |      |            ~~~~~~~~~~~~~~~~~~~~~~~~
+                  |      |            |
+                  |      |            (9) ...to here
+                  |
+           <------+
+           |
+         'sync_object_forget': events 10-17
+           |
+           |   78 |     struct SyncObject* so = sync_object_get(syncId);
+           |      |                             ^~~~~~~~~~~~~~~~~~~~~~~
+           |      |                             |
+           |      |                             (10) returning to 'sync_object_forget' from 'sync_object_get'
+           |   79 |     if (!so) { return; }
+           |      |        ~                     
+           |      |        |
+           |      |        (11) following 'false' branch (when 'so' is non-NULL)...
+           |   80 |     if (so->forgetting) { return; }
+           |      |        ~~~~~~~~~~~~~~~       
+           |      |        |  |
+           |      |        |  (12) ...to here
+           |      |        (13) following 'false' branch...
+           |......
+           |   83 |     if (so != NULL && so->o != NULL && so->o->oSyncID < SYNC_ID_BLOCK_SIZE) {
+           |      |                       ~~~~~  
+           |      |                         |
+           |      |                         (14) ...to here
+           |......
+           |  106 |     struct SyncObjectForgetEntry* newEntry = calloc(1, sizeof(struct SyncObjectForgetEntry));
+           |      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                                              |
+           |      |                                              (15) allocated here
+           |  107 |     newEntry->so = so;
+           |      |     ~~~~~~~~~~~~~~~~~        
+           |      |                  |
+           |      |                  (16) assuming 'newEntry' is non-NULL
+           |  108 |     newEntry->forgetTimer = FORGET_TIMEOUT;
+           |  109 |     if (sForgetList == NULL) {
+           |      |        ~                     
+           |      |        |
+           |      |        (17) following 'false' branch...
+           |
+         'sync_object_forget': event 18
+           |
+           |cc1:
+           | (18): ...to here
+           |
+    <------+
+    |
+  'sync_objects_clear': event 19
+    |
+    |   72 |         sync_object_forget(so->id);
+    |      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |         |
+    |      |         (19) returning to 'sync_objects_clear' from 'sync_object_forget'
+    |
+  'sync_objects_clear': events 20-22
+    |
+    |   71 |     for (struct SyncObject* so = sync_object_get_first(); so != NULL; so = sync_object_get_next()) {
+    |      |                                                              ^
+    |      |                                                              |
+    |      |                                                              (20) following 'true' branch (when 'so' is non-NULL)...
+    |   72 |         sync_object_forget(so->id);
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~                            
+    |      |         |
+    |      |         (21) ...to here
+    |      |         (22) calling 'sync_object_forget' from 'sync_objects_clear'
+    |
+    +--> 'sync_object_forget': events 23-24
+           |
+           |   77 | void sync_object_forget(u32 syncId) {
+           |      |      ^~~~~~~~~~~~~~~~~~
+           |      |      |
+           |      |      (23) entry to 'sync_object_forget'
+           |......
+           |   99 |     if (so->o) {
+           |      |        ~
+           |      |        |
+           |      |        (24) following 'false' branch...
+           |
+         'sync_object_forget': events 25-26
+           |
+           |  103 |     so->forgetting = true;
+           |      |                    ^
+           |      |                    |
+           |      |                    (25) ...to here
+           |......
+           |  106 |     struct SyncObjectForgetEntry* newEntry = calloc(1, sizeof(struct SyncObjectForgetEntry));
+           |      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |                                              |
+           |      |                                              (26) '<unknown>' leaks here; was allocated at (15)
+           |
+src/pc/network/sync_object.c:107:18: warning: dereference of possibly-NULL 'newEntry' [CWE-690] [-Wanalyzer-possible-null-dereference]
+  107 |     newEntry->so = so;
+      |     ~~~~~~~~~~~~~^~~~
+  'sync_object_forget': events 1-2
+    |
+    |   77 | void sync_object_forget(u32 syncId) {
+    |      |      ^~~~~~~~~~~~~~~~~~
+    |      |      |
+    |      |      (1) entry to 'sync_object_forget'
+    |   78 |     struct SyncObject* so = sync_object_get(syncId);
+    |      |                             ~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                             |
+    |      |                             (2) calling 'sync_object_get' from 'sync_object_forget'
+    |
+    +--> 'sync_object_get': events 3-5
+           |
+           |  217 | struct SyncObject* sync_object_get(u32 syncId) {
+           |      |                    ^~~~~~~~~~~~~~~
+           |      |                    |
+           |      |                    (3) entry to 'sync_object_get'
+           |  218 |     if (syncId == 0) { return NULL; }
+           |      |        ~            
+           |      |        |
+           |      |        (4) following 'false' branch (when 'syncId != 0')...
+           |  219 |     return hmap_get(sSoMap, syncId);
+           |      |            ~~~~~~~~~~~~~~~~~~~~~~~~
+           |      |            |
+           |      |            (5) ...to here
+           |
+    <------+
+    |
+  'sync_object_forget': events 6-12
+    |
+    |   78 |     struct SyncObject* so = sync_object_get(syncId);
+    |      |                             ^~~~~~~~~~~~~~~~~~~~~~~
+    |      |                             |
+    |      |                             (6) returning to 'sync_object_forget' from 'sync_object_get'
+    |   79 |     if (!so) { return; }
+    |      |        ~                     
+    |      |        |
+    |      |        (7) following 'false' branch (when 'so' is non-NULL)...
+    |   80 |     if (so->forgetting) { return; }
+    |      |        ~~~~~~~~~~~~~~~       
+    |      |        |  |
+    |      |        |  (8) ...to here
+    |      |        (9) following 'false' branch...
+    |......
+    |   83 |     if (so != NULL && so->o != NULL && so->o->oSyncID < SYNC_ID_BLOCK_SIZE) {
+    |      |                       ~~~~~  
+    |      |                         |
+    |      |                         (10) ...to here
+    |......
+    |  106 |     struct SyncObjectForgetEntry* newEntry = calloc(1, sizeof(struct SyncObjectForgetEntry));
+    |      |                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                                              |
+    |      |                                              (11) this call could return NULL
+    |  107 |     newEntry->so = so;
+    |      |     ~~~~~~~~~~~~~~~~~        
+    |      |                  |
+    |      |                  (12) 'newEntry' could be NULL: unchecked value from (11)
+    |
+src/pc/network/sync_object.c: In function 'sync_object_set_id':
+src/pc/network/sync_object.c:388:29: warning: dereference of possibly-NULL 'so' [CWE-690] [-Wanalyzer-possible-null-dereference]
+  388 |         so->extendedModelId = 0xFFFF;
+      |         ~~~~~~~~~~~~~~~~~~~~^~~~~~~~
+  'sync_object_set_id': events 1-6
+    |
+    |  378 |     if (syncId == 0 || !ctx) {
+    |      |        ^
+    |      |        |
+    |      |        (1) following 'false' branch...
+    |......
+    |  384 |     struct SyncObject* so = sync_object_get(syncId);
+    |      |                             ~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                             |
+    |      |                             (2) ...to here
+    |  385 | 
+    |  386 |     if (!so) {
+    |      |        ~
+    |      |        |
+    |      |        (3) following 'true' branch (when 'so' is NULL)...
+    |  387 |         so = calloc(1, sizeof(struct SyncObject));
+    |      |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |              |
+    |      |              (4) ...to here
+    |      |              (5) this call could return NULL
+    |  388 |         so->extendedModelId = 0xFFFF;
+    |      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      |                             |
+    |      |                             (6) 'so' could be NULL: unchecked value from (5)
+    |
+### exit=0 src/pc/network/sync_object.c

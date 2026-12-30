@@ -92,3 +92,7 @@ todo-old.txt
 tools/ido5.3_compiler/usr/lib/libc.so.1
 /.vs
 tools/audiofile/libaudiofile.a
+
+# P2P phase-0 harness artifacts
+tests/p2p/build/
+tests/p2p/cbmc/bin/
