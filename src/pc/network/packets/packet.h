@@ -78,6 +78,9 @@ enum PacketType {
     PACKET_COMMAND,
     PACKET_MODERATOR,
 
+    PACKET_P2P_PUNCH,
+    PACKET_P2P_PUNCH_ACK,
+
     ///
     PACKET_CUSTOM = 255,
 };
@@ -377,6 +380,12 @@ void network_receive_lua_sync_table(struct Packet* p);
 // packet_request_failed.c
 void network_send_request_failed(struct NetworkPlayer* toNp, u8 requestType);
 void network_receive_request_failed(struct Packet* p);
+
+// packet_p2p.c
+void network_send_punch(u8 localIndex);
+void network_send_punch_ack(u8 localIndex);
+void network_receive_punch(struct Packet* p);
+void network_receive_punch_ack(struct Packet* p);
 
 // packet_lua_custom.c
 void network_send_lua_custom(bool broadcast);

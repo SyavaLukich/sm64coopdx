@@ -25,6 +25,7 @@
 | `harness_ordered.c` | `packet_ordered.c`: переупорядочивание, дубли, timeout-clear |
 | `harness_mapping.c` | `network_utils.c`: биекция local<->global для всех self=0..15 |
 | `harness_sync_id.c` | `sync_object.c`: блоки syncId по 4096 на игрока |
+| `harness_p2p.c` | `p2p.c`+`packet_p2p.c` (NS_P2P, фаза 2): fork хост+пир, реальный UDP loopback — привязка endpoint'а по JOIN, gate неподбитым пирам, PUNCH/PUNCH_ACK до punched с обеих сторон, sessionToken |
 | `harness_common.{c,h}` | стаб-рантайм: глобалы, часы, перехват отправки/обработки, hmap |
 | `stubs/` | минимальные замены игровых заголовков (types.h, area.h, debuglog.h, misc.h, ...) |
 | `cbmc/cbmc_packet_rw.c` | CBMC: границы буфера пакетов (модель guard-логики) |

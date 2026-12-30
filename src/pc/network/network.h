@@ -37,6 +37,7 @@ extern struct MarioState gMarioStates[];
 enum NetworkSystemType {
     NS_SOCKET,
     NS_COOPNET,
+    NS_P2P,
     NS_MAX,
 };
 

@@ -27,6 +27,8 @@ REL=src/pc/network/packets/packet_reliable.c
 ORD=src/pc/network/packets/packet_ordered.c
 MAP=src/pc/network/network_utils.c
 SYN=src/pc/network/sync_object.c
+P2PT=src/pc/network/p2p/p2p.c
+P2PP=src/pc/network/packets/packet_p2p.c
 
 INCLUDES="-I$STUBS -Iinclude -Isrc -I."
 # -fno-sanitize=alignment: в существующем коде есть невыровненные доступы
@@ -65,9 +67,9 @@ run_fanalyzer() {
     {
         echo "# gcc -fanalyzer baseline (фаза 0). Сгенерировано tests/p2p/run.sh --fanalyzer"
         echo "# $( $CC --version | head -1 )"
-        echo "# Файлы: packet_read_write.c packet_reliable.c packet_ordered.c network_utils.c sync_object.c"
+        echo "# Файлы: packet_read_write.c packet_reliable.c packet_ordered.c network_utils.c sync_object.c p2p.c packet_p2p.c"
         echo "# Предупреждения существующего кода — НЕ чинятся в фазе 0, это baseline для следующих фаз."
-        for f in "$RW" "$REL" "$ORD" "$MAP" "$SYN"; do
+        for f in "$RW" "$REL" "$ORD" "$MAP" "$SYN" "$P2PT" "$P2PP"; do
             echo ""
             echo "### $f"
             $CC -std=gnu11 -O1 -Wall -Wextra -Wno-unused-parameter -fanalyzer $INCLUDES -c "$f" -o /dev/null 2>&1
@@ -127,6 +129,7 @@ build_and_run harness_mapping   tests/p2p/harness_mapping.c   "$COMMON" "$MAP"
 build_and_run harness_reliable  tests/p2p/harness_reliable.c  "$COMMON" "$REL" "$RW"
 build_and_run harness_ordered   tests/p2p/harness_ordered.c   "$COMMON" "$ORD"
 build_and_run harness_sync_id   tests/p2p/harness_sync_id.c   "$COMMON" "$SYN"
+build_and_run harness_p2p       tests/p2p/harness_p2p.c src/pc/network/p2p/p2p.c src/pc/network/packets/packet_p2p.c src/pc/network/socket/socket_linux.c
 
 run_cbmc
 

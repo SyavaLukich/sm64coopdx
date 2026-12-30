@@ -94,6 +94,8 @@ void packet_process(struct Packet* p) {
         case PACKET_COMMAND:                 network_receive_chat_command(p);            break;
         case PACKET_MODERATOR:               network_receive_moderator(p);               break;
         case PACKET_KEEP_ALIVE:              network_receive_keep_alive(p);              break;
+        case PACKET_P2P_PUNCH:               network_receive_punch(p);                   break;
+        case PACKET_P2P_PUNCH_ACK:           network_receive_punch_ack(p);               break;
         case PACKET_LEAVING:                 network_receive_leaving(p);                 break;
         case PACKET_SAVE_FILE:               network_receive_save_file(p);               break;
         case PACKET_SAVE_SET_FLAG:           network_receive_save_set_flag(p);           break;

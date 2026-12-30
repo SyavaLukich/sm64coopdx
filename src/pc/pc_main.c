@@ -585,14 +585,14 @@ int main(int argc, char *argv[]) {
 
     // initialize network
     if (gCLIOpts.network == NT_CLIENT) {
-        network_set_system(NS_SOCKET);
+        network_set_system(gCLIOpts.p2p ? NS_P2P : NS_SOCKET);
         snprintf(gGetHostName, MAX_CONFIG_STRING, "%s", gCLIOpts.joinIp);
         snprintf(configJoinIp, MAX_CONFIG_STRING, "%s", gCLIOpts.joinIp);
         configJoinPort = gCLIOpts.networkPort;
         network_init(NT_CLIENT, false);
     } else if (gCLIOpts.network == NT_SERVER || gCLIOpts.coopnet) {
         if (gCLIOpts.network == NT_SERVER) {
-            configNetworkSystem = NS_SOCKET;
+            configNetworkSystem = gCLIOpts.p2p ? NS_P2P : NS_SOCKET;
             configHostPort = gCLIOpts.networkPort;
         } else {
             configNetworkSystem = NS_COOPNET;

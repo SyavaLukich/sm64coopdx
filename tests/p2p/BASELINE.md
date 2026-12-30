@@ -121,3 +121,76 @@ SHA1 `9bef1128717f958171a4afac3ed78ee2bb4e86ce` совпал с `sm64.us.sha1`;
 Следующая фаза по плану: фаза 1 — убрать серверный релей
 (`network.c:319,384`, `packet.c:206,224`), транспорты пока старые.
 Открытые вопросы к фазе 2 (invite-формат, STUN, совместимость) — план §5.5.
+
+## Фаза 2. Транспорт NS_P2P + UDP hole-punching (выполнена)
+
+Добавлен новый транспорт `NS_P2P` рядом со старыми (старые не удалены —
+это фаза 7), план §3 фаза 2:
+
+- `src/pc/network/p2p/p2p.{c,h}` — `NetworkSystem` на голом UDP:
+  переиспользует только платформные `socket_initialize/shutdown`
+  (`socket_linux.c`/`socket_windows.c`); таблица пиров
+  `sPeers[localIndex]` (endpoint, `punched`, networkId); endpoint хост
+  узнаёт из source-адреса `JOIN_REQUEST` через `save_id` (как socket-
+  транспорт), клиент — из конфига (`configJoinIp/Port`, IPv4 мапится в
+  IPv6-форму dual-stack сокета); `recvfrom` идентифицирует отправителя
+  по таблице, неизвестный → `UNKNOWN_LOCAL_INDEX`.
+- `PACKET_P2P_PUNCH`/`PACKET_P2P_PUNCH_ACK` (`packets/packet_p2p.c`,
+  значения добавлены в конец enum — нумерация остальных не сдвинулась):
+  формат — `sessionToken (u64)`. Хост генерирует токен при `initialize`;
+  пир выучивает его из `PUNCH_ACK` хоста (learning flow: хост принимает
+  `token==0` от уже привязанного endpoint'а и отвечает ACK с токеном).
+  `update()` шлёт `PUNCH` неподбитым пирам каждые ~0.5 с: клиент — хосту,
+  хост — каждому подключённому клиенту. После ~10 с безуспеха у клиента —
+  `djui_popup` про строгий NAT (без авто-shutdown, см. отклонения ниже).
+- Регистрация: `NS_P2P` в `enum NetworkSystemType`, ветка в
+  `network_set_system` и в reconnect-пути, `PUNCH/_ACK` добавлены в
+  `network_allow_unknown_local_index`, `Makefile` `SRC_DIRS +=
+  src/pc/network/p2p`. Выбор транспорта: CLI `--p2p` вместе с
+  `--server`/`--client` (полноценные UI/конфиг — фаза 6).
+- **Gate в send:** игровые пакеты адресату с `punched == false` транспорт
+  молча дропает (кроме слота 0 у клиента и самих punch-пакетов). Это
+  осознанное отклонение от плана («слать всем»): до punch'а пакет всё
+  равно не пройдёт сквозь NAT, а reliable-уровень и ретрансмит
+  `JOIN_REQUEST` закрывают старт после пробития. Проверено harness'ом.
+- **Отклонения от плана §3 фаза 2:** формат PUNCH без
+  `globalIndex`/`endpointString` (endpoint-signaling пирам — фаза 4,
+  `p2p_set_peer_endpoint` для него готов); интервал punch'а 0.5 с вместо
+  100 мс; таймаут без `network_shutdown`; `get_lobby_id/secret` пока
+  пустые (`p2p:IP:PORT` invite — фаза 6); отдельные
+  `configP2pPort/configP2pPublicIp` и `--p2p-host/--p2p-join` не заведены
+  (переиспользуются host/join-конфиг и `--server/--client` + `--p2p`).
+
+Проверка фазы 2:
+
+- `./tests/p2p/run.sh` — **ALL GREEN**, включая новый
+  `harness_p2p`: fork хост+пир на настоящем UDP loopback —
+  привязка endpoint'а по JOIN, дроп игрового пакета до punch'а,
+  `PUNCH`/`PUNCH_ACK` до `punched` с обеих сторон, пир выучил
+  sessionToken хоста, после punch'а игровой пакет проходит (5/5 прогонов).
+- `gcc -fanalyzer` по расширенному списку (добавлены `p2p.c`,
+  `packet_p2p.c`; понадобились stub'ы `pc/djui/djui_popup.h` и extern'ы
+  конфига в stub `pc/configfile.h`) — **0 предупреждений** в новом коде;
+  baseline как прежде 10 предупреждений старого кода, диффа нет.
+  Анализатор сразу нашёл и мы починили непроверенный `malloc` в
+  `ns_p2p_dup_addr`.
+- Полные сборки в песочнице (`tests/p2p/sandbox/build_sandbox.sh`):
+  COOPNET=1 — OK, SHA256 `64c35221bd448a5ab1e740d8861faf5f32e3b1c1bfcb317bed689c8b7bdf039f`;
+  COOPNET=0 — OK, SHA256 `8ee709a18c17a3bbb148c259ebaea552ff4473f2cec7180437aae950a28409d8`.
+  `--help` обоих бинарей показывает `--p2p`.
+  (В свежей песочнице не хватало stub-`libGL` — рецепт:
+  `python3 tests/p2p/sandbox/gen_stub_libs.py gl build/us_pc <libdir>`.)
+- CBMC по-прежнему недоступен в песочнице (прокси режет
+  release-assets) — модели прежние, на `p2p`-таблицу модель не писалась:
+  индексы везде ограничены `MAX_PLAYERS` guard'ами, что подтверждает
+  `-fanalyzer` (bounds) и harness.
+
+Чего фаза 2 ещё не делает (следующие фазы): peer↔peer signaling
+endpoint'ов через хоста и punch к обычным пирам (фаза 4 — `JOIN` пока
+не раздаёт endpoint'ы, клиенты знают только хоста); endpoint-валидация
+принятых пакетов вместо серверной проверки фазы 3; UI выбора P2P и
+invite-формат (фаза 6). Symmetric NAT ↔ symmetric NAT без реле
+по-прежнему не пробивается (принятый риск плана).
+
+Ручная проверка на машине пользователя (две копии игры):
+хост `sm64coopdx --p2p --server 7777`, пир `sm64coopdx --p2p --client <IP хоста> 7777`.

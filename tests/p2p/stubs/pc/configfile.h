@@ -7,6 +7,12 @@
 #include <PR/ultratypes.h>
 
 #define MAX_CONFIG_STRING 64
+#define DEFAULT_PORT 7777
+
+/* Поля, нужные p2p-транспорту (фаза 2); в игре — настоящие extern'ы. */
+extern unsigned int configHostPort;
+extern char         configJoinIp[MAX_CONFIG_STRING];
+extern unsigned int configJoinPort;
 
 typedef u8 Color[3];
 

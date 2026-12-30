@@ -28,6 +28,7 @@ static void print_help(void) {
     printf("--server PORT             Starts the game and creates a new server on PORT.\n");
     printf("--client IP PORT          Starts the game and joins an existing server.\n");
     printf("--coopnet PASSWORD        Starts the game and creates a new CoopNet server.\n");
+    printf("--p2p                     Use the P2P transport with --server or --client.\n");
     printf("--playername PLAYERNAME   Starts the game with a specific playername.\n");
     printf("--playercount PLAYERCOUNT Starts the game with a specific player count limit.\n");
     printf("--skip-update-check       Skips the update check when loading the game.\n");
@@ -101,6 +102,8 @@ bool parse_cli_opts(int argc, char* argv[]) {
         } else if (!strcmp(argv[i], "--coopnet") && (i + 1) < argc && argv[i + 1][0] != '-') {
             gCLIOpts.coopnet = true;
             arg_string("--coopnet <password>", argv[++i], gCLIOpts.coopnetPassword, MAX_CONFIG_STRING);
+        } else if (!strcmp(argv[i], "--p2p")) {
+            gCLIOpts.p2p = true;
         } else if (!strcmp(argv[i], "--playername") && (i + 1) < argc) {
             arg_string("--playername <playername>", argv[++i], gCLIOpts.playerName, MAX_CONFIG_STRING);
         } else if (!strcmp(argv[i], "--playercount") && (i + 1) < argc) {

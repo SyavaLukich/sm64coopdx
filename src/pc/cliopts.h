@@ -33,6 +33,7 @@ struct CLIOptions {
     bool noDiscord;
     bool coopnet;
     char coopnetPassword[MAX_CONFIG_STRING];
+    bool p2p;
     bool disableMods;
     int enabledModsCount;
     char** enableMods;

@@ -1,5 +1,6 @@
 #include "socket/socket.h"
 #include "coopnet/coopnet.h"
+#include "p2p/p2p.h"
 #include <stdio.h>
 #include "network.h"
 #include "object_fields.h"
@@ -104,6 +105,7 @@ void network_set_system(enum NetworkSystemType nsType) {
 #ifdef COOPNET
         case NS_COOPNET: gNetworkSystem = &gNetworkSystemCoopNet; break;
 #endif
+        case NS_P2P:     gNetworkSystem = &gNetworkSystemP2p; break;
         default: gNetworkSystem = &gNetworkSystemSocket; LOG_ERROR("Unknown network system: %d", nsType); break;
     }
 }
@@ -243,6 +245,8 @@ bool network_allow_unknown_local_index(enum PacketType packetType) {
         || (packetType == PACKET_DOWNLOAD_REQUEST)
         || (packetType == PACKET_DOWNLOAD)
         || (packetType == PACKET_KEEP_ALIVE)
+        || (packetType == PACKET_P2P_PUNCH)
+        || (packetType == PACKET_P2P_PUNCH_ACK)
         || (packetType == PACKET_DEBUG_SYNC)
         || (packetType == PACKET_PING)
         || (packetType == PACKET_PONG);
@@ -474,6 +478,8 @@ static void network_reconnect_update(void) {
         network_set_system(NS_SOCKET);
     } else if (sNetworkReconnectType == NS_COOPNET) {
         network_set_system(NS_COOPNET);
+    } else if (sNetworkReconnectType == NS_P2P) {
+        network_set_system(NS_P2P);
     }
 
     network_init(NT_CLIENT, true);
