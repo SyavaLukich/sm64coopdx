@@ -39,7 +39,7 @@ static char sJoinRequestDiscordId[64];
 bool gCurrentlyJoining = false;
 
 void network_send_join_request(void) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
 
     gNetworkSentJoin = true;
     gOverrideEeprom = eeprom;
@@ -65,7 +65,7 @@ void network_send_join_request(void) {
 }
 
 void network_receive_join_request(struct Packet* p) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
     LOG_INFO("received join request");
 
     if (p->dataLength > 5) {
@@ -96,7 +96,7 @@ void network_receive_join_request(struct Packet* p) {
 }
 
 void network_send_join(struct Packet* joinRequestPacket) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
 
     // figure out id
     u8 globalIndex = joinRequestPacket->localIndex;
@@ -118,7 +118,7 @@ void network_send_join(struct Packet* joinRequestPacket) {
     LOG_INFO("chose globalIndex: %d", globalIndex);
 
     // do connection event
-    network_player_connected(NPT_CLIENT, globalIndex, sJoinRequestPlayerModel, &sJoinRequestPlayerPalette, sJoinRequestPlayerName, sJoinRequestDiscordId);
+    network_player_connected(NPT_PEER, globalIndex, sJoinRequestPlayerModel, &sJoinRequestPlayerPalette, sJoinRequestPlayerName, sJoinRequestDiscordId);
 
     fs_file_t* fp = fs_open(SAVE_FILENAME);
     if (fp != NULL) {
@@ -164,7 +164,7 @@ void network_send_join(struct Packet* joinRequestPacket) {
 }
 
 void network_receive_join(struct Packet* p) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
     if (gNetworkPlayerLocal != NULL) { return; }
     LOG_INFO("received join packet");
     gCurrentlyJoining = true;
@@ -218,7 +218,7 @@ void network_receive_join(struct Packet* p) {
         p2p_set_session_token(sessionToken);
     }
 
-    network_player_connected(NPT_SERVER, 0, 0, &DEFAULT_MARIO_PALETTE, "Player", "0");
+    network_player_connected(NPT_HOST, 0, 0, &DEFAULT_MARIO_PALETTE, "Player", "0");
     network_player_connected(NPT_LOCAL, myGlobalIndex, configPlayerModel, &configPlayerPalette, configPlayerName, get_local_discord_id());
     djui_chat_box_create();
 

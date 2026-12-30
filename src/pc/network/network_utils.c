@@ -15,7 +15,7 @@ u8 network_global_index_from_local(u8 localIndex) {
     if (gNetworkPlayerLocal == NULL) {
         // Local player not created yet (e.g. host during early init):
         // keep the historical identity fallback for the host role.
-        return (gNetworkType == NT_SERVER) ? localIndex : UNKNOWN_GLOBAL_INDEX;
+        return (gNetworkType == NT_HOST) ? localIndex : UNKNOWN_GLOBAL_INDEX;
     }
 
     u8 selfGlobalIndex = gNetworkPlayerLocal->globalIndex;
@@ -27,7 +27,7 @@ u8 network_global_index_from_local(u8 localIndex) {
 
 u8 network_local_index_from_global(u8 globalIndex) {
     if (gNetworkPlayerLocal == NULL) {
-        return (gNetworkType == NT_SERVER) ? globalIndex : UNKNOWN_LOCAL_INDEX;
+        return (gNetworkType == NT_HOST) ? globalIndex : UNKNOWN_LOCAL_INDEX;
     }
 
     u8 selfGlobalIndex = gNetworkPlayerLocal->globalIndex;
@@ -39,7 +39,7 @@ u8 network_local_index_from_global(u8 globalIndex) {
 
 bool network_is_server(void) {
     // Name kept for compatibility; means "we are the host (globalIndex 0)".
-    return gNetworkType == NT_SERVER;
+    return gNetworkType == NT_HOST;
 }
 
 u8 network_host_local_index(void) {

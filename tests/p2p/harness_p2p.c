@@ -1,7 +1,7 @@
 /* harness_p2p — интеграционный тест NS_P2P-транспорта (фаза 2) на loopback.
  *
- * Два процесса (fork): "хост" (NT_SERVER, bind на порт) и "пир"
- * (NT_CLIENT, endpoint хоста из configJoinIp/configJoinPort). Игра не
+ * Два процесса (fork): "хост" (NT_HOST, bind на порт) и "пир"
+ * (NT_PEER, endpoint хоста из configJoinIp/configJoinPort). Игра не
  * линкуется: packet-layer и network_send_to — минимальные стабы, но
  * транспорт (p2p.c), punch-пакеты (packet_p2p.c) и платформенный сокет
  * (socket_linux.c) — настоящие, с реальным UDP по 127.0.0.1.
@@ -98,11 +98,11 @@ void network_receive(u8 localIndex, UNUSED void* addr, u8* data, u16 dataLength)
     switch (data[0]) {
         case FAKE_PACKET_JOIN:
             sJoinRx++;
-            if (gNetworkType == NT_SERVER && localIndex == UNKNOWN_LOCAL_INDEX) {
+            if (gNetworkType == NT_HOST && localIndex == UNKNOWN_LOCAL_INDEX) {
                 /* как packet_join: хост назначает слот и привязывает endpoint */
                 gNetworkSystemP2p.save_id(1, 4242);
                 gNetworkPlayers[1].connected = true;
-                gNetworkPlayers[1].type = NPT_CLIENT;
+                gNetworkPlayers[1].type = NPT_PEER;
                 gNetworkPlayers[1].globalIndex = 1;
             }
             break;
@@ -115,9 +115,9 @@ void network_receive(u8 localIndex, UNUSED void* addr, u8* data, u16 dataLength)
         case FAKE_PACKET_JOIN_DONE:
             /* как network_receive_join в игре: хост-игрок создан, save_id
              * вызван синхронно из обработки пакета (sRxAddr ещё валиден) */
-            if (gNetworkType == NT_CLIENT && !sJoinSimDone) {
+            if (gNetworkType == NT_PEER && !sJoinSimDone) {
                 gNetworkPlayers[1].connected = true;
-                gNetworkPlayers[1].type = NPT_SERVER;
+                gNetworkPlayers[1].type = NPT_HOST;
                 gNetworkPlayers[1].globalIndex = 0;
                 gNetworkPlayers[1].localIndex = 1;
                 gNetworkSystemP2p.save_id(1, 777);
@@ -169,7 +169,7 @@ int main(void) {
         gNetworkPlayers[0].type = NPT_LOCAL;
         gNetworkPlayers[0].globalIndex = 0;
 
-        CHECK(gNetworkSystemP2p.initialize(NT_CLIENT, false), "child initialize");
+        CHECK(gNetworkSystemP2p.initialize(NT_PEER, false), "child initialize");
         CHECK(p2p_session_token() == 0, "child token starts unknown");
 
         u8 joinPkt[1] = { FAKE_PACKET_JOIN };
@@ -215,9 +215,9 @@ int main(void) {
     gNetworkPlayers[0].type = NPT_LOCAL;
     gNetworkPlayers[0].globalIndex = 0;
 
-    CHECK(gNetworkSystemP2p.initialize(NT_SERVER, false), "host initialize");
-    /* в игре это делает network_init; транспорт для NT_SERVER сам не ставит */
-    gNetworkType = NT_SERVER;
+    CHECK(gNetworkSystemP2p.initialize(NT_HOST, false), "host initialize");
+    /* в игре это делает network_init; транспорт для NT_HOST сам не ставит */
+    gNetworkType = NT_HOST;
     CHECK(p2p_session_token() != 0, "host generated session token");
     u64 hostToken = p2p_session_token();
 

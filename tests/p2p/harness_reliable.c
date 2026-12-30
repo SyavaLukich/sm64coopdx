@@ -13,7 +13,7 @@ static void setup(void) {
     memset(gNetworkPlayers, 0, sizeof(gNetworkPlayers));
     gNetworkPlayers[0].globalIndex = 0;
     gNetworkPlayerLocal = &gNetworkPlayers[0];
-    gNetworkPlayerServer = &gNetworkPlayers[1];
+    gNetworkPlayerHost = &gNetworkPlayers[1];
     gNetworkPlayers[1].localIndex = 1;
     gNetworkPlayers[1].ping = 0;
     gNetworkPlayers[2].ping = 0;

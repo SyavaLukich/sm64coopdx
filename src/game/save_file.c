@@ -406,8 +406,8 @@ static void save_file_bswap(struct SaveBuffer *buf) {
 
 void save_file_do_save(s32 fileIndex, s8 forceSave) {
     if (INVALID_FILE_INDEX(fileIndex)) { return; }
-    if (gNetworkType != NT_SERVER) {
-        if (gNetworkType == NT_CLIENT) { network_send_save_file(fileIndex); return; }
+    if (gNetworkType != NT_HOST) {
+        if (gNetworkType == NT_PEER) { network_send_save_file(fileIndex); return; }
         else if (gNetworkType == NT_NONE && !forceSave) { return; }
     }
 
@@ -455,7 +455,7 @@ void save_file_reload(u8 loadAll) {
 
 void save_file_erase_current_backup_save(void) {
     if (INVALID_FILE_INDEX(gCurrSaveFileNum-1)) { return; }
-    if (gNetworkType != NT_SERVER) { return; }
+    if (gNetworkType != NT_HOST) { return; }
 
     bzero(&gSaveBuffer.files[gCurrSaveFileNum - 1][1], sizeof(gSaveBuffer.files[gCurrSaveFileNum - 1][1]));
     save_file_reload(FALSE);

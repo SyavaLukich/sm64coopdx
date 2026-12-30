@@ -544,7 +544,7 @@ u8 is_player_active(struct MarioState* m) {
     if (gNetworkType == NT_NONE && m == &gMarioStates[0]) { return TRUE; }
     if (m->action == ACT_BUBBLED) { return FALSE; }
     struct NetworkPlayer* np = &gNetworkPlayers[m->playerIndex];
-    if (np == gNetworkPlayerServer && gServerSettings.headlessServer) { return FALSE; }
+    if (np == gNetworkPlayerHost && gServerSettings.headlessServer) { return FALSE; }
     if (np->type != NPT_LOCAL) {
         if (!np->connected) { return FALSE; }
         if (gNetworkPlayerLocal == NULL) { return FALSE; }
@@ -572,7 +572,7 @@ u8 is_player_in_local_area(struct MarioState* m) {
     if (!m) { return FALSE; }
     if (gNetworkType == NT_NONE && m == &gMarioStates[0]) { return TRUE; }
     struct NetworkPlayer* np = &gNetworkPlayers[m->playerIndex];
-    if (np == gNetworkPlayerServer && gServerSettings.headlessServer) { return FALSE; }
+    if (np == gNetworkPlayerHost && gServerSettings.headlessServer) { return FALSE; }
     if (np->type != NPT_LOCAL) {
         if (!np->connected) { return FALSE; }
         if (gNetworkPlayerLocal == NULL) { return FALSE; }

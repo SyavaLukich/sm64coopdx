@@ -6,7 +6,7 @@
 /////////////////////////////////////////////////////////////
 
 void network_send_lua_sync_table_request(void) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
     struct Packet p = { 0 };
     packet_init(&p, PACKET_LUA_SYNC_TABLE_REQUEST, true, PLMT_NONE);
     network_send_to(network_host_local_index(), &p);
@@ -14,7 +14,7 @@ void network_send_lua_sync_table_request(void) {
 }
 
 void network_receive_lua_sync_table_request(struct Packet* p) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
     SOFT_ASSERT(p->localIndex < MAX_PLAYERS);
     smlua_sync_table_send_all(p->localIndex);
     LOG_INFO("received lua sync table request");

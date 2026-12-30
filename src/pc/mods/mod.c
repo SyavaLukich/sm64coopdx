@@ -157,7 +157,7 @@ void mod_activate(struct Mod* mod) {
         mod_cache_add(mod, file, false);
 
         // forcefully update md5 hash
-        if (gNetworkType == NT_SERVER) {
+        if (gNetworkType == NT_HOST) {
             mod_cache_update(mod, file);
         }
 

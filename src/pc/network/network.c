@@ -130,7 +130,7 @@ bool network_init(enum NetworkType inNetworkType, bool reconnecting) {
     gServerSettings.maxPlayers = configAmountOfPlayers;
     gServerSettings.pauseAnywhere = configPauseAnywhere;
     gServerSettings.pvpType = configPvpType;
-    gServerSettings.headlessServer = gCLIOpts.headless && (inNetworkType == NT_SERVER);
+    gServerSettings.headlessServer = gCLIOpts.headless && (inNetworkType == NT_HOST);
 
     gNametagsSettings.showHealth = false;
     gNametagsSettings.showSelfTag = false;
@@ -149,7 +149,7 @@ bool network_init(enum NetworkType inNetworkType, bool reconnecting) {
     // set network type
     gNetworkType = inNetworkType;
 
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         extern s16 gCurrSaveFileNum;
         gCurrSaveFileNum = configHostSaveSlot;
 
@@ -271,7 +271,7 @@ void network_send_to(u8 localIndex, struct Packet* p) {
         return;
     }
 
-    if (gNetworkType == NT_SERVER && localIndex >= MAX_PLAYERS) {
+    if (gNetworkType == NT_HOST && localIndex >= MAX_PLAYERS) {
         LOG_ERROR("Could not get network player %u", localIndex);
         return;
     }
@@ -313,7 +313,7 @@ void network_send_to(u8 localIndex, struct Packet* p) {
 
     // rate limit packets
     bool tooManyPackets = false;
-    s32 maxPacketsPerSecond = (gNetworkType == NT_SERVER) ? (MAX_PACKETS_PER_SECOND_PER_PLAYER * (u16)network_player_connected_count()) : MAX_PACKETS_PER_SECOND_PER_PLAYER;
+    s32 maxPacketsPerSecond = (gNetworkType == NT_HOST) ? (MAX_PACKETS_PER_SECOND_PER_PLAYER * (u16)network_player_connected_count()) : MAX_PACKETS_PER_SECOND_PER_PLAYER;
     static s32 sPacketsPerSecond[MAX_PLAYERS] = { 0 };
     static f32 sPacketsPerSecondTime[MAX_PLAYERS] = { 0 };
     f32 currentTime = clock_elapsed();
@@ -368,7 +368,7 @@ void network_send(struct Packet* p) {
     // set the flags again
     packet_set_flags(p);
 
-    if (gNetworkType != NT_SERVER) {
+    if (gNetworkType != NT_HOST) {
         p->requestBroadcast = TRUE;
     }
     // P2P phase 1: no server redirect — broadcast goes peer-by-peer below.
@@ -457,7 +457,7 @@ static void network_reconnect_update(void) {
 
     network_set_system(NS_P2P);
 
-    network_init(NT_CLIENT, true);
+    network_init(NT_PEER, true);
 
     network_send_mod_list_request();
 }
@@ -576,7 +576,7 @@ void network_update(void) {
             struct NetworkPlayer *npAny = (npLevelAreaMatch == NULL) ? npLevelMatch : npLevelAreaMatch;
 
             bool inCredits = (np->currActNum == 99);
-            if (gNetworkType == NT_SERVER && (npAny == NULL || inCredits)) {
+            if (gNetworkType == NT_HOST && (npAny == NULL || inCredits)) {
                 // no NetworkPlayer in the level
                 network_send_sync_valid(np, np->currCourseNum, np->currActNum, np->currLevelNum, np->currAreaIndex);
                 return;
@@ -606,7 +606,7 @@ static inline void color_set(Color color, u8 r, u8 g, u8 b) {
 
 bool network_allow_mod_dev_mode(void) {
     // P2P phase 5: dev mode is a host-of-P2P-lobby feature (was Socket-only)
-    return (configModDevMode && gNetworkSystem == &gNetworkSystemP2p && gNetworkType == NT_SERVER);
+    return (configModDevMode && gNetworkSystem == &gNetworkSystemP2p && gNetworkType == NT_HOST);
 }
 
 void network_mod_dev_mode_reload(void) {
@@ -650,7 +650,7 @@ void network_shutdown(bool sendLeaving, bool exiting, bool popup, bool reconnect
         network_player_shutdown(popup);
         gNetworkSystem->shutdown(reconnecting);
     }
-    gNetworkPlayerServer = NULL;
+    gNetworkPlayerHost = NULL;
 
     // P2P phase 7: reconnect is always P2P (the persistent-lobby transport
     // is gone), so the network type resets unconditionally.

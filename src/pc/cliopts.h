@@ -6,8 +6,8 @@
 
 enum NetworkType {
     NT_NONE,
-    NT_SERVER,
-    NT_CLIENT
+    NT_HOST,
+    NT_PEER
 };
 
 #define IP_MAX_LEN 32

@@ -19,9 +19,9 @@ static void set_self(u8 globalIndex) {
 }
 
 static void test_server_identity(void) {
-    gNetworkType = NT_SERVER;
+    gNetworkType = NT_HOST;
     set_self(0);
-    CHECK(network_is_server(), "NT_SERVER: network_is_server()==true");
+    CHECK(network_is_server(), "NT_HOST: network_is_server()==true");
     for (u32 i = 0; i < MAX_PLAYERS; i++) {
         CHECK_EQ_U32(network_global_index_from_local((u8)i), i, "server: global_from_local identity");
         CHECK_EQ_U32(network_local_index_from_global((u8)i), i, "server: local_from_global identity");
@@ -29,11 +29,11 @@ static void test_server_identity(void) {
 }
 
 static void test_client_bijection(void) {
-    gNetworkType = NT_CLIENT;
+    gNetworkType = NT_PEER;
     /* Полный перебор self = 0..15 (0 — хост как обычный пир, фаза 3). */
     for (u32 self = 0; self < MAX_PLAYERS; self++) {
         set_self((u8)self);
-        CHECK(!network_is_server(), "NT_CLIENT: network_is_server()==false");
+        CHECK(!network_is_server(), "NT_PEER: network_is_server()==false");
         CHECK_EQ_U32(network_global_index_from_local(0), self, "client: local 0 -> self global");
         if (self != 0) {
             CHECK_EQ_U32(network_global_index_from_local(1), 0, "client: local 1 -> host global 0");
@@ -58,7 +58,7 @@ static void test_self_zero_mesh(void) {
      * local 0 и local 1 -> global 0 (явная ветка "local 1 = сервер").
      * В mesh-формуле host identity выводится из selfGlobal == 0 без
      * спецкейса типа сети: маппинг тождественный и биективный. */
-    gNetworkType = NT_CLIENT;
+    gNetworkType = NT_PEER;
     set_self(0);
     CHECK_EQ_U32(network_global_index_from_local(0), 0, "self=0: local 0 -> 0");
     CHECK_EQ_U32(network_global_index_from_local(1), 1, "self=0: local 1 -> 1 (no collision)");
@@ -67,7 +67,7 @@ static void test_self_zero_mesh(void) {
 }
 
 static void test_null_local(void) {
-    gNetworkType = NT_CLIENT;
+    gNetworkType = NT_PEER;
     gNetworkPlayerLocal = NULL;
     CHECK_EQ_U32(network_global_index_from_local(2), UNKNOWN_GLOBAL_INDEX, "NULL local: global unknown");
     CHECK_EQ_U32(network_local_index_from_global(2), UNKNOWN_LOCAL_INDEX, "NULL local: local unknown");

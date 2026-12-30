@@ -26,7 +26,7 @@ void djui_panel_do_host(bool reconnecting, bool playSound) {
     // P2P phase 6: единственный транспорт
     network_set_system(NS_P2P);
 
-    network_init(NT_SERVER, reconnecting);
+    network_init(NT_HOST, reconnecting);
     djui_panel_modlist_create(NULL);
     fake_lvl_init_from_save_file();
 

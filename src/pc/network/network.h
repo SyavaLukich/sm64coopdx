@@ -22,9 +22,9 @@ extern struct MarioState gMarioStates[];
 #define SYNC_DISTANCE_ONLY_EVENTS -2.0f
 #define SYNC_DISTANCE_INFINITE 0
 #define PACKET_LENGTH 3000
-#define NETWORKTYPESTR (gNetworkType == NT_CLIENT                            \
+#define NETWORKTYPESTR (gNetworkType == NT_PEER                            \
                         ? "Client"                                           \
-                        : (gNetworkType == NT_SERVER ? "Server" : " None ")) \
+                        : (gNetworkType == NT_HOST ? "Server" : " None ")) \
 
 #ifdef DEVELOPMENT
 #define SOFT_ASSERT(_condition) { if (!(_condition)) { LOG_ERROR("failed assert at line %d", __LINE__); assert(_condition); } }

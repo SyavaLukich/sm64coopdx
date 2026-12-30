@@ -4,7 +4,7 @@
 #include "pc/debuglog.h"
 
 void network_send_request_failed(struct NetworkPlayer *toNp, u8 requestType) {
-    if (gNetworkType == NT_SERVER && toNp == gNetworkPlayerLocal) {
+    if (gNetworkType == NT_HOST && toNp == gNetworkPlayerLocal) {
         struct NetworkPlayer *np = gNetworkPlayerLocal;
         if (requestType == 0 && !np->currLevelSyncValid) {
             LOG_INFO("re-requesting level");

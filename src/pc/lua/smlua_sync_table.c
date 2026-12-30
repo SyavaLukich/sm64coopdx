@@ -569,7 +569,7 @@ static void smlua_sync_table_send_all_file(u8 toLocalIndex, const char* path) {
 }
 
 void smlua_sync_table_send_all(u8 toLocalIndex) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
     LUA_STACK_CHECK_BEGIN(gLuaState);
     for (int i = 0; i < gActiveMods.entryCount; i++) {
         struct Mod* mod = gActiveMods.entries[i];

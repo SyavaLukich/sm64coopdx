@@ -55,7 +55,7 @@ static void peer_set_endpoint(u8 localIndex, char* endpointStr) {
 /* --- PEER_ENDPOINTS: хост -> джойнер, endpoint'ы всех подключённых --- */
 
 void network_send_peer_endpoints(u8 toLocalIndex) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
 
     u8 connectedCount = network_player_connected_count();
 
@@ -73,7 +73,7 @@ void network_send_peer_endpoints(u8 toLocalIndex) {
 }
 
 void network_receive_peer_endpoints(struct Packet* p) {
-    if (gNetworkType != NT_CLIENT) {
+    if (gNetworkType != NT_PEER) {
         LOG_ERROR("peer endpoints received as non-client... refuse!");
         return;
     }
@@ -100,7 +100,7 @@ void network_receive_peer_endpoints(struct Packet* p) {
 /* --- PEER_JOINED: хост -> всем, новый игрок + его endpoint --- */
 
 void network_send_peer_joined(struct NetworkPlayer* np) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
 
     struct Packet p = { 0 };
     packet_init(&p, PACKET_PEER_JOINED, true, PLMT_NONE);
@@ -116,7 +116,7 @@ void network_send_peer_joined(struct NetworkPlayer* np) {
 }
 
 void network_receive_peer_joined(struct Packet* p) {
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         LOG_ERROR("peer joined received as host... refuse!");
         return;
     }
@@ -144,7 +144,7 @@ void network_receive_peer_joined(struct Packet* p) {
     if (gNetworkPlayerLocal == NULL) { return; }
     if (globalIndex == gNetworkPlayerLocal->globalIndex) { return; }
 
-    u8 localIndex = network_player_connected(NPT_CLIENT, globalIndex, modelIndex, &palette, playerName, discordId);
+    u8 localIndex = network_player_connected(NPT_PEER, globalIndex, modelIndex, &palette, playerName, discordId);
     peer_set_endpoint(localIndex, endpointStr);
     LOG_INFO("peer joined: global %d at local %d", globalIndex, localIndex);
 }
@@ -152,7 +152,7 @@ void network_receive_peer_joined(struct Packet* p) {
 /* --- PEER_LEFT: хост -> всем, игрок ушёл (кик) --- */
 
 void network_send_peer_left(u8 globalIndex) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
 
     struct Packet p = { 0 };
     packet_init(&p, PACKET_PEER_LEFT, true, PLMT_NONE);
@@ -162,7 +162,7 @@ void network_send_peer_left(u8 globalIndex) {
 }
 
 void network_receive_peer_left(struct Packet* p) {
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         LOG_ERROR("peer left received as host... refuse!");
         return;
     }

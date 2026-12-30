@@ -88,13 +88,13 @@ bool parse_cli_opts(int argc, char* argv[]) {
         } else if (!strcmp(argv[i], "--skip-intro")) {
             gCLIOpts.skipIntro = true;
         } else if (!strcmp(argv[i], "--p2p-host")) {
-            gCLIOpts.network = NT_SERVER;
+            gCLIOpts.network = NT_HOST;
             gCLIOpts.networkPort = 0;
             if ((i + 1) < argc && argv[i + 1][0] != '-') {
                 arg_uint("--p2p-host <port>", argv[++i], &gCLIOpts.networkPort);
             }
         } else if (!strcmp(argv[i], "--p2p-join") && (i + 1) < argc) {
-            gCLIOpts.network = NT_CLIENT;
+            gCLIOpts.network = NT_PEER;
             arg_string("--p2p-join <ip>", argv[++i], gCLIOpts.joinIp, IP_MAX_LEN);
             gCLIOpts.networkPort = DEFAULT_PORT;
             // accept a full invite ("p2p:IP:PORT") as the IP argument

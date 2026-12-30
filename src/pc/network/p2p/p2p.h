@@ -7,7 +7,7 @@
 
 /* P2P-транспорт (NS_P2P): полносеточный UDP с hole-punching'ом.
  * См. docs/p2p_plan.md (§2.3, фаза 2 в §3).
- * Игровой трафик идёт напрямую пир↔пир; хост (NT_SERVER) остаётся
+ * Игровой трафик идёт напрямую пир↔пир; хост (NT_HOST) остаётся
  * control-plane авторитетом. Signaling — через хост как rendezvous:
  * хост узнаёт endpoint пира из source-адреса JOIN_REQUEST/PUNCH.
  *

@@ -15,7 +15,7 @@
 /* ------------------------------------------------------------------ */
 struct NetworkPlayer gNetworkPlayers[MAX_PLAYERS];
 struct NetworkPlayer* gNetworkPlayerLocal = NULL;
-struct NetworkPlayer* gNetworkPlayerServer = NULL;
+struct NetworkPlayer* gNetworkPlayerHost = NULL;
 enum NetworkType gNetworkType = NT_NONE;
 struct NetworkSystem* gNetworkSystem = NULL;
 bool gNetworkAreaLoaded = false;

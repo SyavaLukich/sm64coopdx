@@ -6,8 +6,8 @@
 extern u8 gSaveFileUsingBackupSlot;
 
 void network_send_save_file(s32 fileIndex) {
-    if (gNetworkPlayerServer == NULL) { return; }
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    if (gNetworkPlayerHost == NULL) { return; }
+    SOFT_ASSERT(gNetworkType == NT_PEER);
     struct Packet p = { 0 };
     packet_init(&p, PACKET_SAVE_FILE, true, PLMT_NONE);
     packet_write(&p, &fileIndex,                sizeof(s32));
@@ -16,7 +16,7 @@ void network_send_save_file(s32 fileIndex) {
 }
 
 void network_receive_save_file(struct Packet* p) {
-    if (gNetworkType != NT_SERVER) { return; }
+    if (gNetworkType != NT_HOST) { return; }
     s32 fileIndex = 0;
     u8 lastBackupSlot = gSaveFileUsingBackupSlot;
     packet_read(p, &fileIndex, sizeof(s32));

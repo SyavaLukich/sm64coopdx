@@ -4808,14 +4808,14 @@ MAX_DESCRIPTION_STRING = 20
 
 NPT_UNKNOWN = 0 --- @type NetworkPlayerType
 NPT_LOCAL   = 1 --- @type NetworkPlayerType
-NPT_SERVER  = 2 --- @type NetworkPlayerType
-NPT_CLIENT  = 3 --- @type NetworkPlayerType
+NPT_HOST    = 2 --- @type NetworkPlayerType
+NPT_PEER    = 3 --- @type NetworkPlayerType
 
 --- @alias NetworkPlayerType
 --- | `NPT_UNKNOWN`
 --- | `NPT_LOCAL`
---- | `NPT_SERVER`
---- | `NPT_CLIENT`
+--- | `NPT_HOST`
+--- | `NPT_PEER`
 
 --- @type integer
 OBJ_COL_FLAG_GROUNDED = (1 << 0)

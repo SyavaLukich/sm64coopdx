@@ -58,7 +58,7 @@ static void playerlist_update_row(u8 i, struct NetworkPlayer *np) {
     }
 
     u8 visible = np->connected;
-    if (np == gNetworkPlayerServer && gServerSettings.headlessServer) {
+    if (np == gNetworkPlayerHost && gServerSettings.headlessServer) {
         visible = false;
     } else if (sPlayer < sPlayerListSize * sPageIndex) {
         visible = false;

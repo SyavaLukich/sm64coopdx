@@ -18,7 +18,7 @@ void network_send_chat_command(u8 globalIndex, enum ChatConfirmCommand ccc) {
 }
 
 void network_receive_chat_command(struct Packet *p) {
-    if (gNetworkType != NT_SERVER) {
+    if (gNetworkType != NT_HOST) {
         LOG_ERROR("recieved chat command as non server");
         return;
     }
@@ -64,7 +64,7 @@ void network_send_moderator(u8 localIndex) {
 }
 
 void network_receive_moderator(struct Packet *p) {
-    if (gNetworkPlayers[0].moderator || (network_player_any_connected() && gNetworkPlayers[p->localIndex].type != NPT_SERVER)) return;
+    if (gNetworkPlayers[0].moderator || (network_player_any_connected() && gNetworkPlayers[p->localIndex].type != NPT_HOST)) return;
     gNetworkPlayers[0].moderator = true;
     djui_chat_message_create(DLANG(CHAT, MOD_GRANTED));
 }

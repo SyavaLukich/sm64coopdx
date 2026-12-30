@@ -211,7 +211,7 @@ static void write_packet_data(struct PacketPlayerData* data, struct MarioState* 
     *usedSyncID     = data->usedSyncID;
     *platformSyncID = data->platformSyncID;
 
-    if (gNetworkType != NT_SERVER) {
+    if (gNetworkType != NT_HOST) {
         struct NetworkPlayer* np = &gNetworkPlayers[m->playerIndex];
         np->currAreaSyncValid  = data->areaSyncValid;
         np->currLevelSyncValid = data->levelSyncValid;
@@ -249,7 +249,7 @@ void network_receive_player(struct Packet* p) {
     struct MarioState* m = &gMarioStates[np->localIndex];
     if (m == NULL || m->marioObj == NULL) { return; }
 
-    if (gNetworkType == NT_SERVER && *((u32*)(p->buffer + p->cursor + offsetof(struct PacketPlayerData, action))) == ACT_DEBUG_FREE_MOVE) {
+    if (gNetworkType == NT_HOST && *((u32*)(p->buffer + p->cursor + offsetof(struct PacketPlayerData, action))) == ACT_DEBUG_FREE_MOVE) {
 #ifdef DEVELOPMENT
         if (m->action != ACT_DEBUG_FREE_MOVE) {
             construct_player_popup(np, DLANG(NOTIF, DEBUG_FLY), NULL);
@@ -427,7 +427,7 @@ void network_update_player(void) {
     if (!network_player_any_connected()) { return; }
     struct MarioState* m = &gMarioStates[0];
 
-    u8 localIsHeadless = (&gNetworkPlayers[0] == gNetworkPlayerServer && gServerSettings.headlessServer);
+    u8 localIsHeadless = (&gNetworkPlayers[0] == gNetworkPlayerHost && gServerSettings.headlessServer);
     if (localIsHeadless) { return; }
 
     // figure out if we should send it or not

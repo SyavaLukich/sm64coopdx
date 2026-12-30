@@ -195,7 +195,7 @@ void djui_panel_join_direct_do_join(struct DjuiBase* caller) {
     network_reset_reconnect_and_rehost();
     djui_panel_join_direct_ip_text_set_new();
     network_set_system(NS_P2P); // P2P phase 6: единственный транспорт
-    network_init(NT_CLIENT, false);
+    network_init(NT_PEER, false);
     djui_panel_join_message_create(caller);
 }
 

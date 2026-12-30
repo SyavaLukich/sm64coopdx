@@ -8,7 +8,7 @@
 #include "pc/mods/mod_cache.h"
 
 void network_send_mod_list_request(void) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
     mods_clear(&gActiveMods);
     mods_clear(&gRemoteMods);
 
@@ -29,7 +29,7 @@ void network_send_mod_list_request(void) {
 }
 
 void network_receive_mod_list_request(struct Packet* p) {
-    if (gNetworkType != NT_SERVER) {
+    if (gNetworkType != NT_HOST) {
         LOG_ERROR("Network type should be server!");
         return;
     }
@@ -44,7 +44,7 @@ void network_receive_mod_list_request(struct Packet* p) {
 // the transport ignored the address); over the P2P mesh that only reached
 // the joiner via a last-sender fallback and reliable retransmits were lost.
 void network_send_mod_list(u8 toLocalIndex) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
 
     packet_ordered_begin();
 
@@ -121,7 +121,7 @@ void network_send_mod_list(u8 toLocalIndex) {
 }
 
 void network_receive_mod_list(struct Packet* p) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
 
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
         if (network_host_local_index() != p->localIndex) {
@@ -163,7 +163,7 @@ void network_receive_mod_list(struct Packet* p) {
 }
 
 void network_receive_mod_list_entry(struct Packet* p) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
 
     // make sure it was sent by the server
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
@@ -260,7 +260,7 @@ void network_receive_mod_list_entry(struct Packet* p) {
 }
 
 void network_receive_mod_list_file(struct Packet* p) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
 
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
         if (network_host_local_index() != p->localIndex) {
@@ -315,7 +315,7 @@ void network_receive_mod_list_file(struct Packet* p) {
 }
 
 void network_receive_mod_list_done(struct Packet* p) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
 
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
         if (network_host_local_index() != p->localIndex) {

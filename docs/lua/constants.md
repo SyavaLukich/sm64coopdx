@@ -2281,8 +2281,8 @@
 | :--------- | :---- |
 | NPT_UNKNOWN | 0 |
 | NPT_LOCAL | 1 |
-| NPT_SERVER | 2 |
-| NPT_CLIENT | 3 |
+| NPT_HOST | 2 |
+| NPT_PEER | 3 |
 
 [:arrow_up_small:](#)
 

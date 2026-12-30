@@ -3,8 +3,8 @@
  * (в настоящем коде это gNetworkPlayerLocal->globalIndex).
  *
  * Свойства:
- *  - NT_SERVER: обе функции — тождество.
- *  - NT_CLIENT при self в 1..15: local->global->local и
+ *  - NT_HOST: обе функции — тождество.
+ *  - NT_PEER при self в 1..15: local->global->local и
  *    global->local->global — тождество для всех индексов 0..15.
  *    (self==0 вырожден: даёт коллизию local 0/1 -> global 0,
  *    этот случай зафиксирован как baseline в harness_mapping.c
@@ -30,13 +30,13 @@ static uint8_t local_from_global(uint8_t globalIndex, uint8_t selfGlobal, int is
 }
 
 int main(void) {
-    /* NT_SERVER: тождество */
+    /* NT_HOST: тождество */
     for (uint8_t i = 0; i < MAX_PLAYERS; i++) {
         __CPROVER_assert(global_from_local(i, 0, 1) == i, "server: global_from_local identity");
         __CPROVER_assert(local_from_global(i, 0, 1) == i, "server: local_from_global identity");
     }
 
-    /* NT_CLIENT: биекция при self в 1..15 (0 — хост, клиент им быть не может) */
+    /* NT_PEER: биекция при self в 1..15 (0 — хост, клиент им быть не может) */
     uint8_t self;
     __CPROVER_assume(self >= 1 && self < MAX_PLAYERS);
 

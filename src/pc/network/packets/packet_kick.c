@@ -17,14 +17,14 @@ void network_send_kick(u8 localIndex, enum KickReasonType kickReason) {
 
     // P2P phase 4: the host also tells everyone the kicked peer is gone,
     // so peers drop it immediately instead of on liveness timeout.
-    if (gNetworkType == NT_SERVER && localIndex != 0 && localIndex < MAX_PLAYERS
+    if (gNetworkType == NT_HOST && localIndex != 0 && localIndex < MAX_PLAYERS
         && gNetworkPlayers[localIndex].connected) {
         network_send_peer_left(gNetworkPlayers[localIndex].globalIndex);
     }
 }
 
 void network_receive_kick(struct Packet* p) {
-    if (gNetworkType != NT_CLIENT) {
+    if (gNetworkType != NT_PEER) {
         LOG_ERROR("Kicking non-client... refuse!");
         return;
     }

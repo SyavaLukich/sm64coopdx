@@ -52,7 +52,7 @@ void packet_process(struct Packet* p) {
              || p->areaIndex != gCurrAreaIndex);
         // drop packet
         if (levelAreaMismatch) {
-            if (gNetworkType != NT_SERVER) {
+            if (gNetworkType != NT_HOST) {
                 LOG_INFO("dropping level mismatch packet %d", p->packetType);
                 LOG_INFO("    (%d, %d, %d, %d) != (%d, %d, %d, %d)", p->courseNum, p->actNum, p->levelNum, p->areaIndex, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex);
             }
@@ -66,7 +66,7 @@ void packet_process(struct Packet* p) {
                 || p->levelNum != gCurrLevelNum);
         // drop packet
         if (levelMismatch) {
-            if (gNetworkType != NT_SERVER) {
+            if (gNetworkType != NT_HOST) {
                 LOG_INFO("dropping level mismatch packet %d", p->packetType);
                 LOG_INFO("    (%d, %d, %d) != (%d, %d, %d)", p->courseNum, p->actNum, p->levelNum, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum);
             }
@@ -158,7 +158,7 @@ void packet_receive(struct Packet* p) {
     // (packet_join.c) — endpoint/IP identity is meaningless behind NAT.
 
     // refuse packets from unknown players other than join request
-    if (gNetworkType == NT_SERVER && p->localIndex == UNKNOWN_LOCAL_INDEX && !network_allow_unknown_local_index(packetType)) {
+    if (gNetworkType == NT_HOST && p->localIndex == UNKNOWN_LOCAL_INDEX && !network_allow_unknown_local_index(packetType)) {
         if (gNetworkStartupTimer > 0) {
             LOG_INFO("refusing packet from unknown player on startup, packetType: %d", packetType);
             return;
@@ -174,7 +174,7 @@ void packet_receive(struct Packet* p) {
     // P2P phase 3: endpoint validation. A packet must come from the endpoint
     // bound to its localIndex slot in the transport peer table; senders the
     // transport cannot identify are only allowed for handshake packet types
-    // (the NT_SERVER unknown handling above already refused the rest there,
+    // (the NT_HOST unknown handling above already refused the rest there,
     // and PACKET_JOIN is allowlisted for the pre-join window on clients).
     if (p->localIndex == UNKNOWN_LOCAL_INDEX) {
         if (!network_allow_unknown_local_index(packetType)) {

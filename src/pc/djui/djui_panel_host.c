@@ -20,7 +20,7 @@ static struct DjuiText* sTextInvite = NULL; // P2P phase 6
 static void djui_panel_host_invite_text_set(void) {
     if (sTextInvite == NULL) { return; }
     char buffer[192] = { 0 };
-    if (gNetworkType == NT_SERVER && gNetworkSystem != NULL) {
+    if (gNetworkType == NT_HOST && gNetworkSystem != NULL) {
         char secret[128] = { 0 };
         gNetworkSystem->get_lobby_secret(secret, sizeof(secret));
         snprintf(buffer, sizeof(buffer), DLANG(HOST, INVITE), secret);
@@ -77,7 +77,7 @@ static void djui_panel_host_do_host(struct DjuiBase* caller) {
 
     configP2pPort = atoi(sInputboxPort->buffer);
 
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         network_rehost_begin();
     } else if (configAmountOfPlayers == 1 || configHideNatWarning) {
         network_reset_reconnect_and_rehost();
@@ -90,7 +90,7 @@ static void djui_panel_host_do_host(struct DjuiBase* caller) {
 void djui_panel_host_create(struct DjuiBase* caller) {
     struct DjuiBase* defaultBase = NULL;
     struct DjuiThreePanel* panel = djui_panel_menu_create(
-        (gNetworkType == NT_SERVER) ? DLANG(HOST, SERVER_TITLE) : DLANG(HOST, HOST_TITLE),
+        (gNetworkType == NT_HOST) ? DLANG(HOST, SERVER_TITLE) : DLANG(HOST, HOST_TITLE),
         false);
     struct DjuiBase* body = djui_three_panel_get_body(panel);
     {
@@ -105,7 +105,7 @@ void djui_panel_host_create(struct DjuiBase* caller) {
                 djui_base_set_size(&text1->base, 0.585f, 64);
                 djui_base_set_alignment(&text1->base, DJUI_HALIGN_LEFT, DJUI_VALIGN_TOP);
                 djui_text_set_drop_shadow(text1, 64, 64, 64, 100);
-                if (gNetworkType == NT_SERVER) {
+                if (gNetworkType == NT_HOST) {
                     djui_base_set_enabled(&text1->base, false);
                 }
 
@@ -117,7 +117,7 @@ void djui_panel_host_create(struct DjuiBase* caller) {
                 snprintf(portString, 32, "%d", configP2pPort);
                 djui_inputbox_set_text(sInputboxPort, portString);
                 djui_interactable_hook_value_change(&sInputboxPort->base, djui_panel_host_port_text_change);
-                if (gNetworkType == NT_SERVER) {
+                if (gNetworkType == NT_HOST) {
                     djui_base_set_enabled(&sInputboxPort->base, false);
                 }
             }
@@ -152,15 +152,15 @@ void djui_panel_host_create(struct DjuiBase* caller) {
 
         struct DjuiRect* rect3 = djui_rect_container_create(body, 64);
         {
-            struct DjuiButton* button1 = djui_button_create(&rect3->base, (gNetworkType == NT_SERVER) ? DLANG(MENU, CANCEL) : DLANG(MENU, BACK), DJUI_BUTTON_STYLE_BACK, djui_panel_menu_back);
+            struct DjuiButton* button1 = djui_button_create(&rect3->base, (gNetworkType == NT_HOST) ? DLANG(MENU, CANCEL) : DLANG(MENU, BACK), DJUI_BUTTON_STYLE_BACK, djui_panel_menu_back);
             djui_base_set_size(&button1->base, 0.485f, 64);
             djui_base_set_alignment(&button1->base, DJUI_HALIGN_LEFT, DJUI_VALIGN_TOP);
 
-            struct DjuiButton* button2 = djui_button_create(&rect3->base, (gNetworkType == NT_SERVER) ? DLANG(HOST, APPLY) : DLANG(HOST, HOST), DJUI_BUTTON_STYLE_NORMAL, djui_panel_host_do_host);
+            struct DjuiButton* button2 = djui_button_create(&rect3->base, (gNetworkType == NT_HOST) ? DLANG(HOST, APPLY) : DLANG(HOST, HOST), DJUI_BUTTON_STYLE_NORMAL, djui_panel_host_do_host);
             djui_base_set_size(&button2->base, 0.485f, 64);
             djui_base_set_alignment(&button2->base, DJUI_HALIGN_RIGHT, DJUI_VALIGN_TOP);
 
-            defaultBase = (gNetworkType == NT_SERVER)
+            defaultBase = (gNetworkType == NT_HOST)
                         ? &button1->base
                         : &button2->base;
         }

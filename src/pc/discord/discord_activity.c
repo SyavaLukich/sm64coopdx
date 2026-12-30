@@ -115,7 +115,7 @@ void discord_activity_update(void) {
 
     if ((sCurActivity.party.size.current_size > 1 || configAmountOfPlayers == 1) && !gDjuiInMainMenu) {
         strcpy(sCurActivity.state, "Playing!");
-    } else if (gNetworkType == NT_SERVER) {
+    } else if (gNetworkType == NT_HOST) {
         strcpy(sCurActivity.state, "Waiting for players...");
     } else {
         strcpy(sCurActivity.state, "In the menus.");
@@ -152,7 +152,7 @@ void discord_activity_update_check(void) {
             configJoinPort = sQueuedJoinPort;
             network_reset_reconnect_and_rehost();
             network_set_system(NS_P2P);
-            network_init(NT_CLIENT, false);
+            network_init(NT_PEER, false);
             djui_panel_join_message_create(NULL);
         }
     }

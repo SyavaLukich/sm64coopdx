@@ -58,10 +58,10 @@ bool exec_chat_command(char* command) {
     if (ccc != CCC_NONE && strcmp("/confirm", command) == 0) {
         struct NetworkPlayer* np = &gNetworkPlayers[sConfirmPlayerIndex];
         if (!np->connected) return true;
-        if (gNetworkType == NT_SERVER || npl->moderator) {
+        if (gNetworkType == NT_HOST || npl->moderator) {
             if (ccc == CCC_KICK) {
                 chat_construct_player_message(np, DLANG(CHAT, KICKING));
-                if (gNetworkType == NT_SERVER) {
+                if (gNetworkType == NT_HOST) {
                     network_send_kick(np->localIndex, EKT_KICKED);
                     network_player_disconnected(np->localIndex);
                 } else {
@@ -70,10 +70,10 @@ bool exec_chat_command(char* command) {
                 return true;
             }
         }
-        if (gNetworkType == NT_SERVER || npl->moderator) {
+        if (gNetworkType == NT_HOST || npl->moderator) {
             if (ccc == CCC_BAN) {
                 chat_construct_player_message(np, DLANG(CHAT, BANNING));
-                if (gNetworkType == NT_SERVER) {
+                if (gNetworkType == NT_HOST) {
                     network_send_kick(np->localIndex, EKT_BANNED);
                     ban_list_add(np->discordId, false); // P2P phase 5: by Discord ID
                     network_player_disconnected(np->localIndex);
@@ -83,14 +83,14 @@ bool exec_chat_command(char* command) {
                 return true;
             }
         }
-        if (gNetworkType == NT_SERVER && ccc == CCC_PERMBAN) {
+        if (gNetworkType == NT_HOST && ccc == CCC_PERMBAN) {
             chat_construct_player_message(np, DLANG(CHAT, PERM_BANNING));
             network_send_kick(np->localIndex, EKT_BANNED);
             ban_list_add(np->discordId, true); // P2P phase 5: by Discord ID
             network_player_disconnected(np->localIndex);
             return true;
         }
-        if (gNetworkType == NT_SERVER && ccc == CCC_MODERATOR) {
+        if (gNetworkType == NT_HOST && ccc == CCC_MODERATOR) {
             chat_construct_player_message(np, DLANG(CHAT, ADD_MODERATOR));
             np->moderator = true;
             network_send_moderator(np->localIndex);
@@ -119,7 +119,7 @@ bool exec_chat_command(char* command) {
     }
 
     if (str_starts_with(command, "/kick ")) {
-        if (gNetworkType != NT_SERVER && !npl->moderator) {
+        if (gNetworkType != NT_HOST && !npl->moderator) {
             djui_chat_message_create(DLANG(CHAT, NO_PERMS));
             return true;
         }
@@ -147,7 +147,7 @@ bool exec_chat_command(char* command) {
     }
 
     if (str_starts_with(command, "/ban ")) {
-        if (gNetworkType != NT_SERVER && !npl->moderator) {
+        if (gNetworkType != NT_HOST && !npl->moderator) {
             djui_chat_message_create(DLANG(CHAT, NO_PERMS));
             return true;
         }
@@ -175,7 +175,7 @@ bool exec_chat_command(char* command) {
     }
 
     if (str_starts_with(command, "/permban ")) {
-        if (gNetworkType != NT_SERVER && !npl->moderator) {
+        if (gNetworkType != NT_HOST && !npl->moderator) {
             djui_chat_message_create(DLANG(CHAT, NO_PERMS));
             return true;
         }
@@ -203,7 +203,7 @@ bool exec_chat_command(char* command) {
     }
 
     if (str_starts_with(command, "/moderator ")) {
-        if (gNetworkType != NT_SERVER) {
+        if (gNetworkType != NT_HOST) {
             djui_chat_message_create(DLANG(CHAT, SERVER_ONLY));
             return true;
         }
@@ -253,11 +253,11 @@ bool exec_chat_command(char* command) {
 
 void display_chat_commands(void) {
     djui_chat_message_create(DLANG(CHAT, PLAYERS_DESC));
-    if (gNetworkType == NT_SERVER || gNetworkPlayers[0].moderator) {
+    if (gNetworkType == NT_HOST || gNetworkPlayers[0].moderator) {
         djui_chat_message_create(DLANG(CHAT, KICK_DESC));
         djui_chat_message_create(DLANG(CHAT, BAN_DESC));
 
-        if (gNetworkType == NT_SERVER) {
+        if (gNetworkType == NT_HOST) {
             djui_chat_message_create(DLANG(CHAT, PERM_BAN_DESC));
             djui_chat_message_create(DLANG(CHAT, MOD_DESC));
         }

@@ -82,7 +82,7 @@ static bool p2p_host_punched(void) {
 static bool p2p_sender_is_host(u8 localIndex) {
     if (localIndex == UNKNOWN_LOCAL_INDEX) { return true; }
     if (localIndex == sHostLocalIndex) { return true; }
-    if (localIndex < MAX_PLAYERS && gNetworkPlayers[localIndex].type == NPT_SERVER) { return true; }
+    if (localIndex < MAX_PLAYERS && gNetworkPlayers[localIndex].type == NPT_HOST) { return true; }
     return false;
 }
 
@@ -257,13 +257,13 @@ static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnec
     sBoundPort = 0;
     sSelfIp[0] = '\0';
 
-    unsigned int port = (networkType == NT_CLIENT) ? configJoinPort : configP2pPort;
+    unsigned int port = (networkType == NT_PEER) ? configJoinPort : configP2pPort;
     if (port == 0) { port = DEFAULT_PORT; }
 
     sSocket = socket_initialize();
     if (sSocket == INVALID_SOCKET) { return false; }
 
-    if (networkType == NT_SERVER) {
+    if (networkType == NT_HOST) {
         int reuse = 1;
         if (setsockopt(sSocket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse)) < 0) {
             LOG_ERROR("p2p: setsockopt(SO_REUSEADDR) failed");
@@ -284,7 +284,7 @@ static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnec
 
         /* хост — авторитет сессии: его токен пиры выучат из PUNCH_ACK/JOIN */
         p2p_generate_session_token();
-    } else if (networkType == NT_CLIENT) {
+    } else if (networkType == NT_PEER) {
         memset(&sHostAddr, 0, sizeof(sHostAddr));
         sHostAddr.sin6_family = AF_INET6;
         sHostAddr.sin6_port = htons((u16)port);
@@ -295,12 +295,12 @@ static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnec
             LOG_ERROR("p2p: could not resolve host %s", configJoinIp);
         }
 
-        gNetworkType = NT_CLIENT;
+        gNetworkType = NT_PEER;
     }
 
     LOG_INFO("p2p: initialized");
 
-    if (networkType == NT_CLIENT) {
+    if (networkType == NT_PEER) {
         network_send_mod_list_request();
     }
 
@@ -314,7 +314,7 @@ static s64 ns_p2p_get_id(u8 localIndex) {
 
 static char* ns_p2p_get_id_str(u8 localIndex) {
     static char id_str[INET6_ADDRSTRLEN] = { 0 };
-    if (localIndex == 0 && gNetworkType == NT_CLIENT && sHostHasAddr) {
+    if (localIndex == 0 && gNetworkType == NT_PEER && sHostHasAddr) {
         if (inet_ntop(AF_INET6, &sHostAddr.sin6_addr, id_str, sizeof(id_str)) == NULL) {
             snprintf(id_str, sizeof(id_str), "???");
         }
@@ -335,13 +335,13 @@ static void ns_p2p_save_id(u8 localIndex, s64 networkId) {
     /* Endpoint из sRxAddr привязываем только там, где source-адрес
      * действительно принадлежит этому слоту:
      *  - хост: клиентский слот из его JOIN_REQUEST;
-     *  - клиент: слот хоста (NetworkPlayer с типом NPT_SERVER).
+     *  - клиент: слот хоста (NetworkPlayer с типом NPT_HOST).
      * Для peer-слотов клиента пакеты приходят от хоста, и привязка
      * sRxAddr записала бы адрес хоста чужому пиру; их endpoint'ы
      * приходят signaling'ом (PEER_ENDPOINTS/PEER_JOINED, фаза 4) через
      * set_endpoint_str, здесь храним только networkId. */
-    bool isHostSlot = (gNetworkType == NT_CLIENT && gNetworkPlayers[localIndex].type == NPT_SERVER);
-    bool bindRxAddr = (gNetworkType == NT_SERVER) || isHostSlot;
+    bool isHostSlot = (gNetworkType == NT_PEER && gNetworkPlayers[localIndex].type == NPT_HOST);
+    bool bindRxAddr = (gNetworkType == NT_HOST) || isHostSlot;
     if (bindRxAddr) {
         static const struct sockaddr_in6 zeroAddr = { 0 };
         if (!p2p_addr_equal(&sRxAddr, &zeroAddr)) {
@@ -388,7 +388,7 @@ static char* ns_p2p_get_endpoint_str(u8 localIndex) {
     if (localIndex < MAX_PLAYERS && sPeers[localIndex].hasAddr) {
         return (char*)p2p_format_endpoint(&sPeers[localIndex].addr, endpoint_str, sizeof(endpoint_str));
     }
-    if (localIndex == 0 && gNetworkType == NT_CLIENT && sHostHasAddr) {
+    if (localIndex == 0 && gNetworkType == NT_PEER && sHostHasAddr) {
         return (char*)p2p_format_endpoint(&sHostAddr, endpoint_str, sizeof(endpoint_str));
     }
     return NULL;
@@ -440,7 +440,7 @@ static void ns_p2p_update(void) {
     /* --- hole-punching: периодические PUNCH неподбитым пирам --- */
     sPunchTimer++;
     if ((sPunchTimer % P2P_PUNCH_INTERVAL_FRAMES) == 0) {
-        if (gNetworkType == NT_CLIENT) {
+        if (gNetworkType == NT_PEER) {
             /* хост: до привязки слота punch идёт по sHostAddr (localIndex 0),
              * после — по слоту хоста */
             if (sHostLocalIndex != UNKNOWN_LOCAL_INDEX) {
@@ -462,7 +462,7 @@ static void ns_p2p_update(void) {
         }
     }
 
-    if (gNetworkType == NT_CLIENT && !p2p_host_punched()) {
+    if (gNetworkType == NT_PEER && !p2p_host_punched()) {
         if (sPunchTimer > P2P_PUNCH_WARN_FRAMES && !sPunchWarned) {
             sPunchWarned = true;
             djui_popup_create("P2P: could not reach host (strict NAT or blocked port).\nTry port forwarding or another network.", 3);
@@ -491,9 +491,9 @@ static int ns_p2p_send(u8 localIndex, void* address, u8* data, u16 dataLength) {
         dest = (const struct sockaddr_in6*)address;
     } else if (localIndex < MAX_PLAYERS && sPeers[localIndex].hasAddr) {
         dest = &sPeers[localIndex].addr;
-    } else if (isZeroSlot && gNetworkType == NT_CLIENT && sHostHasAddr) {
+    } else if (isZeroSlot && gNetworkType == NT_PEER && sHostHasAddr) {
         dest = &sHostAddr;
-    } else if (isZeroSlot && gNetworkType == NT_SERVER) {
+    } else if (isZeroSlot && gNetworkType == NT_HOST) {
         /* kick неизвестному джойнеру (EKT_FULL_PARTY): endpoint'а слота ещё
          * нет, цель — отправитель последнего пакета (синхронный контекст) */
         static const struct sockaddr_in6 zeroAddr = { 0 };
@@ -527,12 +527,12 @@ static void ns_p2p_get_lobby_secret(char* destination, u32 destLength) {
     // P2P phase 6: инвайт — "p2p:<ip>:<port>" (парсится в discord_activity.c).
     // Хост: публичный IP из конфига или определённый LAN-IP; клиент:
     // endpoint хоста, к которому подключён.
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         const char* ip = configP2pPublicIp[0] ? configP2pPublicIp : sSelfIp;
         unsigned int port = sBoundPort ? sBoundPort : configP2pPort;
         if (port == 0) { port = DEFAULT_PORT; }
         snprintf(destination, destLength, "p2p:%s:%u", ip, port);
-    } else if (gNetworkType == NT_CLIENT) {
+    } else if (gNetworkType == NT_PEER) {
         snprintf(destination, destLength, "p2p:%s:%u", configJoinIp, configJoinPort ? configJoinPort : DEFAULT_PORT);
     } else {
         snprintf(destination, destLength, "%s", "");
@@ -602,7 +602,7 @@ void p2p_set_session_token(u64 token) {
 }
 
 bool p2p_on_punch_received(u8 localIndex, u64 token) {
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         if (localIndex >= MAX_PLAYERS) { return false; }
         /* отправитель — клиент; endpoint уже привязан (save_id в JOIN),
          * иначе localIndex был бы UNKNOWN и пакет сюда не дошёл бы.
@@ -643,7 +643,7 @@ bool p2p_on_punch_received(u8 localIndex, u64 token) {
 }
 
 void p2p_on_punch_ack_received(u8 localIndex, u64 token) {
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         if (localIndex >= MAX_PLAYERS) { return; }
         if (token != 0 && token != sSessionToken) {
             LOG_INFO("p2p: punch ack from %d with bad token, ignoring", localIndex);
@@ -676,7 +676,7 @@ void p2p_on_punch_ack_received(u8 localIndex, u64 token) {
 bool p2p_is_punched(u8 localIndex) {
     if (localIndex == UNKNOWN_LOCAL_INDEX) { return false; }
     if (localIndex >= MAX_PLAYERS) { return false; }
-    if (localIndex == 0 && gNetworkType == NT_CLIENT) {
+    if (localIndex == 0 && gNetworkType == NT_PEER) {
         return p2p_host_punched();
     }
     return sPeers[localIndex].punched;

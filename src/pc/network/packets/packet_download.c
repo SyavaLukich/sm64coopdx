@@ -146,7 +146,7 @@ static bool network_start_offset_group(struct OffsetGroup* og) {
 }
 
 static void network_update_offset_groups(void) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
 
     // if no groups are active, start one
     if (!sOffsetGroup[0].active && !sOffsetGroup[1].active) {
@@ -215,7 +215,7 @@ static void network_update_offset_groups(void) {
 }
 
 void network_send_download_request(u64 offset) {
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
 
     struct Packet p = { 0 };
     packet_init(&p, PACKET_DOWNLOAD_REQUEST, true, PLMT_NONE);
@@ -227,7 +227,7 @@ void network_send_download_request(u64 offset) {
 }
 
 void network_receive_download_request(struct Packet* p) {
-    SOFT_ASSERT(gNetworkType == NT_SERVER);
+    SOFT_ASSERT(gNetworkType == NT_HOST);
 
     // receive requested offset
     u64 requestOffset;
@@ -361,7 +361,7 @@ void network_receive_download(struct Packet* p) {
         return;
     }
 
-    SOFT_ASSERT(gNetworkType == NT_CLIENT);
+    SOFT_ASSERT(gNetworkType == NT_PEER);
     if (p->localIndex != UNKNOWN_LOCAL_INDEX) {
         if (network_host_local_index() != p->localIndex) {
             LOG_ERROR("Received download from known local index '%d'", p->localIndex);

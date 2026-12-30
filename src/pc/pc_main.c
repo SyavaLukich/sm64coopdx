@@ -475,7 +475,7 @@ void* main_game_init(UNUSED void* dummy) {
     enable_queued_dynos_packs();
     sync_objects_init_system();
 
-    if (gCLIOpts.network != NT_SERVER && !gCLIOpts.skipUpdateCheck) {
+    if (gCLIOpts.network != NT_HOST && !gCLIOpts.skipUpdateCheck) {
         check_for_updates();
     }
 
@@ -583,7 +583,7 @@ int main(int argc, char *argv[]) {
     }
 
     // initialize network (P2P is the only transport since phase 6)
-    if (gCLIOpts.network == NT_CLIENT) {
+    if (gCLIOpts.network == NT_PEER) {
         network_set_system(NS_P2P);
         snprintf(gGetHostName, MAX_CONFIG_STRING, "%s", gCLIOpts.joinIp);
         snprintf(configJoinIp, MAX_CONFIG_STRING, "%s", gCLIOpts.joinIp);
@@ -591,8 +591,8 @@ int main(int argc, char *argv[]) {
         if (gCLIOpts.p2pPublicIp[0]) {
             snprintf(configP2pPublicIp, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pPublicIp);
         }
-        network_init(NT_CLIENT, false);
-    } else if (gCLIOpts.network == NT_SERVER) {
+        network_init(NT_PEER, false);
+    } else if (gCLIOpts.network == NT_HOST) {
         if (gCLIOpts.networkPort != 0) {
             configP2pPort = gCLIOpts.networkPort;
         }

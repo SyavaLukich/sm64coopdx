@@ -17,8 +17,8 @@
 enum NetworkPlayerType {
     NPT_UNKNOWN,
     NPT_LOCAL,
-    NPT_SERVER,
-    NPT_CLIENT,
+    NPT_HOST,
+    NPT_PEER,
 };
 
 struct NetworkPlayer {
@@ -70,7 +70,7 @@ struct NetworkPlayer {
 
 extern struct NetworkPlayer gNetworkPlayers[];
 extern struct NetworkPlayer* gNetworkPlayerLocal;
-extern struct NetworkPlayer* gNetworkPlayerServer;
+extern struct NetworkPlayer* gNetworkPlayerHost;
 
 bool network_player_name_valid(char* buffer);
 

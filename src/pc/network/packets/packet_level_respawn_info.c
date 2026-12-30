@@ -127,7 +127,7 @@ void network_send_level_respawn_info(struct Object* o, u8 respawnInfoBits) {
     packet_write(&p, &respawnInfoBits,  sizeof(u8));
 
     // send the packet
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         // broadcast
         for (s32 i = 1; i < MAX_PLAYERS; i++) {
             struct NetworkPlayer* np = &gNetworkPlayers[i];
@@ -144,7 +144,7 @@ void network_send_level_respawn_info(struct Object* o, u8 respawnInfoBits) {
         }
     } else {
         network_send_to(network_host_local_index(), &p);
-        LOG_INFO("tx level respawn info to %d", gNetworkPlayerServer->globalIndex);
+        LOG_INFO("tx level respawn info to %d", gNetworkPlayerHost->globalIndex);
     }
 }
 
@@ -168,7 +168,7 @@ void network_receive_level_respawn_info(struct Packet* p) {
 
 
     bool levelMismatch = (courseNum != gCurrCourseNum || actNum != gCurrActStarNum || levelNum != gCurrLevelNum);
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         // ensure we got the info from a valid player
         struct NetworkPlayer* npFrom = &gNetworkPlayers[p->localIndex];
         if (npFrom == NULL || npFrom->localIndex == UNKNOWN_LOCAL_INDEX || !npFrom->connected) {

@@ -20,7 +20,7 @@
 
 struct NetworkPlayer gNetworkPlayers[MAX_PLAYERS] = { 0 };
 struct NetworkPlayer *gNetworkPlayerLocal = NULL;
-struct NetworkPlayer *gNetworkPlayerServer = NULL;
+struct NetworkPlayer *gNetworkPlayerHost = NULL;
 static char sDefaultPlayerName[] = "Player";
 static char sDefaultDiscordId[] = "0";
 
@@ -238,9 +238,9 @@ extern bool gCurrentlyJoining;
 u8 network_player_connected(enum NetworkPlayerType type, u8 globalIndex, u8 modelIndex, const struct PlayerPalette* palette, const char* name, const char* discordId) {
     // translate globalIndex to localIndex
     u8 localIndex = globalIndex;
-    if (gNetworkType == NT_SERVER) {
+    if (gNetworkType == NT_HOST) {
         localIndex = globalIndex;
-    } else if (type == NPT_SERVER) {
+    } else if (type == NPT_HOST) {
         localIndex = 1;
     } else if (type == NPT_LOCAL) {
         localIndex = 0;
@@ -264,7 +264,7 @@ u8 network_player_connected(enum NetworkPlayerType type, u8 globalIndex, u8 mode
     if (np->connected) {
         np->lastReceived = clock_elapsed();
         np->lastSent = clock_elapsed();
-        if ((type != NPT_LOCAL) && (gNetworkType == NT_SERVER || type == NPT_SERVER)) { gNetworkSystem->save_id(localIndex, 0); }
+        if ((type != NPT_LOCAL) && (gNetworkType == NT_HOST || type == NPT_HOST)) { gNetworkSystem->save_id(localIndex, 0); }
 
         if (np->modelIndex   == np->overrideModelIndex)   { np->overrideModelIndex   = modelIndex;   }
         if (memcmp(&np->palette, &np->overridePalette, sizeof(struct PlayerPalette)) == 0) { np->overridePalette = *palette; }
@@ -285,7 +285,7 @@ u8 network_player_connected(enum NetworkPlayerType type, u8 globalIndex, u8 mode
     np->localIndex = localIndex;
     np->globalIndex = globalIndex;
     np->ping = 50;
-    if ((type != NPT_LOCAL) && (gNetworkType == NT_SERVER || type == NPT_SERVER)) { gNetworkSystem->save_id(localIndex, 0); }
+    if ((type != NPT_LOCAL) && (gNetworkType == NT_HOST || type == NPT_HOST)) { gNetworkSystem->save_id(localIndex, 0); }
     network_player_set_description(np, NULL, 0, 0, 0, 0);
 
     // update course/level
@@ -323,15 +323,15 @@ u8 network_player_connected(enum NetworkPlayerType type, u8 globalIndex, u8 mode
     // set up network player pointers
     if (type == NPT_LOCAL) {
         gNetworkPlayerLocal = np;
-        if (gNetworkType == NT_SERVER) {
-            gNetworkPlayerServer = gNetworkPlayerLocal;
+        if (gNetworkType == NT_HOST) {
+            gNetworkPlayerHost = gNetworkPlayerLocal;
         }
-    } else if (type == NPT_SERVER) {
-        gNetworkPlayerServer = np;
+    } else if (type == NPT_HOST) {
+        gNetworkPlayerHost = np;
     }
 
     // display connected popup
-    if (!gCurrentlyJoining && type != NPT_SERVER && (gNetworkType != NT_SERVER || type != NPT_LOCAL)) {
+    if (!gCurrentlyJoining && type != NPT_HOST && (gNetworkType != NT_HOST || type != NPT_LOCAL)) {
         construct_player_popup(np, DLANG(NOTIF, CONNECTED), NULL);
     }
     LOG_INFO("player connected, local %d, global %d", localIndex, np->globalIndex);
@@ -349,7 +349,7 @@ u8 network_player_connected(enum NetworkPlayerType type, u8 globalIndex, u8 mode
 
 u8 network_player_disconnected(u8 globalIndex) {
     if (globalIndex == 0) {
-        if (gNetworkType == NT_SERVER) {
+        if (gNetworkType == NT_HOST) {
             LOG_ERROR("player disconnected, but it's local.. this shouldn't happen!");
             return UNKNOWN_GLOBAL_INDEX;
         } else {
@@ -366,7 +366,7 @@ u8 network_player_disconnected(u8 globalIndex) {
         struct NetworkPlayer* np = &gNetworkPlayers[i];
         if (!np->connected) { continue; }
         if (np->globalIndex != globalIndex) { continue; }
-        if (gNetworkType == NT_SERVER) { network_send_leaving(np->globalIndex); }
+        if (gNetworkType == NT_HOST) { network_send_leaving(np->globalIndex); }
         np->connected = false;
         np->currCourseNum      = -1;
         np->currActNum         = -1;
@@ -485,7 +485,7 @@ void network_player_update_course_level(struct NetworkPlayer* np, s16 courseNum,
 
 void network_player_shutdown(bool popup) {
     gNetworkPlayerLocal = NULL;
-    gNetworkPlayerServer = NULL;
+    gNetworkPlayerHost = NULL;
     for (s32 i = 0; i < MAX_PLAYERS; i++) {
         struct NetworkPlayer *networkPlayer = &gNetworkPlayers[i];
         memset(networkPlayer, 0, sizeof(struct NetworkPlayer));
