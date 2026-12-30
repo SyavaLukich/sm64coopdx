@@ -353,7 +353,7 @@ void network_receive_player_settings(struct Packet* p);
 // packet_mod_list.c
 void network_send_mod_list_request(void);
 void network_receive_mod_list_request(UNUSED struct Packet* p);
-void network_send_mod_list(void);
+void network_send_mod_list(u8 toLocalIndex);
 void network_receive_mod_list(struct Packet* p);
 void network_receive_mod_list_entry(struct Packet* p);
 void network_receive_mod_list_file(struct Packet* p);
@@ -364,7 +364,7 @@ void network_start_download_requests(void);
 void network_send_next_download_request(void);
 void network_send_download_request(u64 offset);
 void network_receive_download_request(struct Packet* p);
-void network_send_download(u64 offset);
+void network_send_download(u8 toLocalIndex, u64 offset);
 void network_receive_download(struct Packet* p);
 
 // packet_global_popup.c

@@ -485,6 +485,7 @@ static void enable_mod_write(FILE* file) {
 }
 
 static void ban_read(char** tokens, UNUSED int numTokens) {
+    // P2P phase 5: token is a Discord ID (legacy IP entries never match)
     ban_list_add(tokens[1], true);
 }
 
@@ -498,6 +499,7 @@ static void ban_write(FILE* file) {
 }
 
 static void moderator_read(char** tokens, UNUSED int numTokens) {
+    // P2P phase 5: token is a Discord ID (legacy IP entries never match)
     moderator_list_add(tokens[1], true);
 }
 

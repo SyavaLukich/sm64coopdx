@@ -13,6 +13,7 @@
 #include "pc/fs/fs.h"
 #include "PR/os_eeprom.h"
 #include "pc/network/version.h"
+#include "pc/network/ban_list.h" // P2P phase 5: ban by Discord ID at join
 #include "pc/djui/djui.h"
 #include "pc/djui/djui_panel.h"
 #include "pc/djui/djui_panel_modlist.h"
@@ -53,6 +54,12 @@ void network_send_join_request(void) {
     packet_write(&p, &configPlayerPalette, sizeof(struct PlayerPalette));
     packet_write(&p, &configPlayerName,    sizeof(u8) * MAX_CONFIG_STRING);
 
+    // P2P phase 5: Discord ID for host ban/moderator lists (zero-padded;
+    // copy first — get_local_discord_id() may return a short literal)
+    char discordId[64] = { 0 };
+    snprintf(discordId, sizeof(discordId), "%s", get_local_discord_id());
+    packet_write(&p, &discordId, sizeof(u8) * 64);
+
     network_send_to(network_host_local_index(), &p);
     LOG_INFO("sending join request");
 }
@@ -67,10 +74,22 @@ void network_receive_join_request(struct Packet* p) {
         packet_read(p, &sJoinRequestPlayerModel,   sizeof(u8));
         packet_read(p, &sJoinRequestPlayerPalette, sizeof(struct PlayerPalette));
         packet_read(p, &sJoinRequestPlayerName,    sizeof(u8) * MAX_CONFIG_STRING);
+        // P2P phase 5: Discord ID (absent in pre-phase-5 clients: buffer is
+        // zero-initialized, reads as "" and ban matching skips it)
+        packet_read(p, &sJoinRequestDiscordId, sizeof(u8) * 64);
     } else {
         sJoinRequestPlayerModel = 0;
         sJoinRequestPlayerPalette = DEFAULT_MARIO_PALETTE;
         snprintf(sJoinRequestPlayerName, MAX_CONFIG_STRING, "%s", "Player");
+        sJoinRequestDiscordId[0] = '\0';
+    }
+
+    // P2P phase 5: enforce the ban list here, keyed by Discord ID.
+    // (Endpoint-matched bans were meaningless behind NAT.)
+    if (ban_list_contains(sJoinRequestDiscordId)) {
+        LOG_INFO("refusing banned player, discord id: %s", sJoinRequestDiscordId);
+        network_send_kick((p->localIndex < MAX_PLAYERS) ? p->localIndex : 0, EKT_BANNED);
+        return;
     }
 
     network_send_join(p);

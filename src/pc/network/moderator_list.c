@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <string.h>
+#include <assert.h>
 #include <PR/ultratypes.h>
 #include "moderator_list.h"
 #include "pc/debuglog.h"
@@ -25,14 +26,16 @@ void moderator_list_clear(void) {
     }
 }
 
-void moderator_list_add(char* address, bool perm) {
+void moderator_list_add(char* discordId, bool perm) {
     u16 index = gModeratorCount++;
     if (gModeratorAddresses == NULL) {
         gModeratorAddresses = malloc(sizeof(char*) * gModeratorCount);
         gModerator = malloc(sizeof(bool) * gModeratorCount);
     } else {
         gModeratorAddresses = realloc(gModeratorAddresses, sizeof(char*) * gModeratorCount);
+        assert(gModeratorAddresses != NULL);
         gModerator = realloc(gModerator, sizeof(bool) * gModeratorCount);
+        assert(gModerator != NULL);
     }
     if (gModeratorAddresses == NULL) {
         LOG_ERROR("Failed to allocate gModeratorAddresses");
@@ -42,18 +45,22 @@ void moderator_list_add(char* address, bool perm) {
         LOG_ERROR("Failed to allocate gModerator");
         return;
     }
-    gModeratorAddresses[index] = strdup(address);
+    gModeratorAddresses[index] = strdup(discordId);
     gModerator[index] = perm;
 }
 
-bool moderator_list_contains(char* address) {
-    if (gModeratorAddresses == NULL || address == NULL) {
+bool moderator_list_contains(char* discordId) {
+    if (gModeratorAddresses == NULL || discordId == NULL) {
+        return false;
+    }
+    // No Discord identity ("", "0") can never be a listed moderator.
+    if (discordId[0] == '\0' || strcmp(discordId, "0") == 0) {
         return false;
     }
 
     for (s32 i = 0; i < gModeratorCount; i++) {
         if (gModeratorAddresses[i] == NULL) { continue; }
-        if (strcmp(address, gModeratorAddresses[i]) == 0) {
+        if (strcmp(discordId, gModeratorAddresses[i]) == 0) {
             return true;
         }
     }

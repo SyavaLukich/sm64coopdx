@@ -238,13 +238,15 @@ void network_receive_download_request(struct Packet* p) {
         if (sendOffset >= gActiveMods.size) {
             break;
         }
-        network_send_download(sendOffset);
+        network_send_download(p->localIndex, sendOffset); // P2P phase 5: unicast to the requester
     }
 
     LOG_INFO("Sending group: %llu [ %llu <---> %llu ]", (requestOffset / GROUP_SIZE), requestOffset, requestOffset + GROUP_SIZE);
 }
 
-void network_send_download(u64 requestOffset) {
+// P2P phase 5: chunks are unicast host -> requesting joiner (see
+// packet_mod_list.c for why send_to(0, ...) does not work in the mesh).
+void network_send_download(u8 toLocalIndex, u64 requestOffset) {
     u8 chunk[CHUNK_SIZE] = { 0 };
     u64 chunkFill = 0;
     u64 fileStartOffset = 0;
@@ -311,7 +313,7 @@ after_filled:;
     packet_write(&p, &requestOffset, sizeof(u64));
     packet_write(&p, &chunkFill,    sizeof(u64));
     packet_write(&p, &chunk,        sizeof(u8) * chunkFill);
-    network_send_to(0, &p);
+    network_send_to(toLocalIndex, &p);
 
     //LOG_INFO("Sent chunk: offset %llu, length %llu", requestOffset, chunkFill);
 }

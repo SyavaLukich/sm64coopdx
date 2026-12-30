@@ -75,7 +75,7 @@ bool exec_chat_command(char* command) {
                 chat_construct_player_message(np, DLANG(CHAT, BANNING));
                 if (gNetworkType == NT_SERVER) {
                     network_send_kick(np->localIndex, EKT_BANNED);
-                    ban_list_add(gNetworkSystem->get_id_str(np->localIndex), false);
+                    ban_list_add(np->discordId, false); // P2P phase 5: by Discord ID
                     network_player_disconnected(np->localIndex);
                 } else {
                     network_send_chat_command(np->globalIndex, CCC_BAN);
@@ -86,7 +86,7 @@ bool exec_chat_command(char* command) {
         if (gNetworkType == NT_SERVER && ccc == CCC_PERMBAN) {
             chat_construct_player_message(np, DLANG(CHAT, PERM_BANNING));
             network_send_kick(np->localIndex, EKT_BANNED);
-            ban_list_add(gNetworkSystem->get_id_str(np->localIndex), true);
+            ban_list_add(np->discordId, true); // P2P phase 5: by Discord ID
             network_player_disconnected(np->localIndex);
             return true;
         }
@@ -94,7 +94,7 @@ bool exec_chat_command(char* command) {
             chat_construct_player_message(np, DLANG(CHAT, ADD_MODERATOR));
             np->moderator = true;
             network_send_moderator(np->localIndex);
-            moderator_list_add(gNetworkSystem->get_id_str(np->localIndex), true);
+            moderator_list_add(np->discordId, true); // P2P phase 5: by Discord ID
             return true;
         }
     }

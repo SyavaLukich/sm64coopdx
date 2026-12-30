@@ -8,7 +8,8 @@ extern bool* gModerator;
 extern u16 gModeratorCount;
 
 void moderator_list_clear(void);
-void moderator_list_add(char* address, bool perm);
-bool moderator_list_contains(char* address);
+// P2P phase 5: entries are Discord IDs (see ban_list.h).
+void moderator_list_add(char* discordId, bool perm);
+bool moderator_list_contains(char* discordId);
 
 #endif

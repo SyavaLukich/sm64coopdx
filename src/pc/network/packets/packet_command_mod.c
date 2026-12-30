@@ -23,7 +23,9 @@ void network_receive_chat_command(struct Packet *p) {
         return;
     }
 
-    if (!moderator_list_contains(gNetworkSystem->get_id_str(p->localIndex))) {
+    // P2P phase 5: moderator status is keyed by Discord ID, not endpoint
+    if (p->localIndex >= MAX_PLAYERS || !gNetworkPlayers[p->localIndex].connected
+        || !moderator_list_contains(gNetworkPlayers[p->localIndex].discordId)) {
         LOG_ERROR("recieved moderator command from non moderator");
         return;
     }
@@ -48,7 +50,7 @@ void network_receive_chat_command(struct Packet *p) {
     }
     if (CCC == CCC_BAN) {
         network_send_kick(np->localIndex, EKT_BANNED);
-        ban_list_add(gNetworkSystem->get_id_str(np->localIndex), false);
+        ban_list_add(np->discordId, false);
         snprintf(message, 256, "\\#fff982\\Banned '%s%s\\#fff982\\'!", network_get_player_text_color_string(np->localIndex), np->name);
     }
     network_player_disconnected(np->localIndex);

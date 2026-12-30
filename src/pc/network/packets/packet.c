@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <zlib.h>
 #include "../network.h"
-#include "pc/network/ban_list.h"
 #include "pc/debuglog.h"
 
 static u32 sCompBufferLen = 0;
@@ -155,14 +154,8 @@ void packet_receive(struct Packet* p) {
     // send an ACK if requested
     network_send_ack(p);
 
-    // refuse packets from banned players
-    if (gNetworkType == NT_SERVER) {
-        if (ban_list_contains(gNetworkSystem->get_id_str(p->localIndex))) {
-            LOG_INFO("kicking banned player");
-            network_send_kick(p->localIndex, EKT_BANNED);
-            return;
-        }
-    }
+    // P2P phase 5: bans are enforced at JOIN_REQUEST time by Discord ID
+    // (packet_join.c) — endpoint/IP identity is meaningless behind NAT.
 
     // refuse packets from unknown players other than join request
     if (gNetworkType == NT_SERVER && p->localIndex == UNKNOWN_LOCAL_INDEX && !network_allow_unknown_local_index(packetType)) {

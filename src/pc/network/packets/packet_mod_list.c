@@ -28,17 +28,22 @@ void network_send_mod_list_request(void) {
     gAllowOrderedPacketClear = 0;
 }
 
-void network_receive_mod_list_request(UNUSED struct Packet* p) {
+void network_receive_mod_list_request(struct Packet* p) {
     if (gNetworkType != NT_SERVER) {
         LOG_ERROR("Network type should be server!");
         return;
     }
+    SOFT_ASSERT(p->localIndex < MAX_PLAYERS);
     LOG_INFO("received mod list request");
 
-    network_send_mod_list();
+    network_send_mod_list(p->localIndex);
 }
 
-void network_send_mod_list(void) {
+// P2P phase 5: the mod list is unicast host -> requesting joiner. It used to
+// be sent via network_send_to(0, ...) ("broadcast" on Socket/CoopNet where
+// the transport ignored the address); over the P2P mesh that only reached
+// the joiner via a last-sender fallback and reliable retransmits were lost.
+void network_send_mod_list(u8 toLocalIndex) {
     SOFT_ASSERT(gNetworkType == NT_SERVER);
 
     packet_ordered_begin();
@@ -51,7 +56,7 @@ void network_send_mod_list(void) {
     LOG_INFO("sending version: %s", version);
     packet_write(&p, &version, sizeof(u8) * MAX_VERSION_LENGTH);
     packet_write(&p, &gActiveMods.entryCount, sizeof(u16));
-    network_send_to(0, &p);
+    network_send_to(toLocalIndex, &p); // P2P phase 5: unicast to the joiner
 
     LOG_INFO("sent mod list (%u):", gActiveMods.entryCount);
     for (u16 i = 0; i < gActiveMods.entryCount; i++) {
@@ -87,7 +92,7 @@ void network_send_mod_list(void) {
         packet_write(&p, &mod->pausable, sizeof(u8));
         packet_write(&p, &mod->ignoreScriptWarnings, sizeof(u8));
         packet_write(&p, &mod->fileCount, sizeof(u16));
-        network_send_to(0, &p);
+        network_send_to(toLocalIndex, &p); // P2P phase 5: unicast to the joiner
         LOG_INFO("    '%s': %llu", mod->name, (u64)mod->size);
 
         for (u16 j = 0; j < mod->fileCount; j++) {
@@ -102,14 +107,14 @@ void network_send_mod_list(void) {
             packet_write(&p, file->relativePath, sizeof(u8) * relativePathLength);
             packet_write(&p, &fileSize, sizeof(u64));
             packet_write(&p, &file->dataHash[0], sizeof(u8) * 16);
-            network_send_to(0, &p);
+            network_send_to(toLocalIndex, &p); // P2P phase 5: unicast to the joiner
             LOG_INFO("      '%s': %llu", file->relativePath, (u64)file->size);
         }
     }
 
     struct Packet p2 = { 0 };
     packet_init(&p2, PACKET_MOD_LIST_DONE, true, PLMT_NONE);
-    network_send_to(0, &p2);
+    network_send_to(toLocalIndex, &p2); // P2P phase 5: unicast to the joiner
 
     packet_ordered_end();
 

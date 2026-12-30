@@ -640,7 +640,8 @@ static inline void color_set(Color color, u8 r, u8 g, u8 b) {
 }
 
 bool network_allow_mod_dev_mode(void) {
-    return (configModDevMode && gNetworkSystem == &gNetworkSystemSocket && gNetworkType == NT_SERVER);
+    // P2P phase 5: dev mode is a host-of-P2P-lobby feature (was Socket-only)
+    return (configModDevMode && gNetworkSystem == &gNetworkSystemP2p && gNetworkType == NT_SERVER);
 }
 
 void network_mod_dev_mode_reload(void) {
