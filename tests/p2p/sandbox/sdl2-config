@@ -1,0 +1,14 @@
+#!/bin/sh
+# Fake sdl2-config для sysroot из .deb-пакетов (песочница без apt).
+SYSROOT=${SM64_SYSROOT:-/home/user/sm64-sysroot}
+INCLUDEDIR=$SYSROOT/usr/include
+LIBDIR=$SYSROOT/usr/lib/x86_64-linux-gnu
+case "$1" in
+  --prefix) echo "$SYSROOT/usr" ;;
+  --exec-prefix) echo "$SYSROOT/usr" ;;
+  --version) echo "2.26.5" ;;
+  --cflags) echo "-I$INCLUDEDIR/SDL2 -I$SYSROOT/usr/include/x86_64-linux-gnu" ;;
+  --libs) echo "-L$LIBDIR -lSDL2" ;;
+  --static-libs) echo "-L$LIBDIR -lSDL2" ;;
+  *) echo "sdl2-config: unknown option $1" >&2; exit 1 ;;
+esac

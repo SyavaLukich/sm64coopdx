@@ -63,13 +63,42 @@ network_utils, sync_object): 5× leak, 5× dereference of possibly-NULL
 По плану §4.1 новые предупреждения при следующих фазах = стоп шага.
 Существующие в фазе 0 не чинены.
 
+## Полная сборка игры (baseline)
+
+ROM и SDL2 принёс пользователь (архив `1.7z`): `baserom.us.z64` — US 1.0,
+SHA1 `9bef1128717f958171a4afac3ed78ee2bb4e86ce` совпал с `sm64.us.sha1`;
+`libsdl2-2.0-0` / `libsdl2-dev` версии `2.26.5+dfsg-1` (Debian 12, amd64).
+
+Обе конфигурации собраны полностью (`-j2`, плюс `DISCORD_SDK=0 UPDATER=0 ICON=0` —
+отключены только опциональные зависимости, на сетевой код не влияют):
+
+| Конфигурация | Бинарь | Размер | SHA256 |
+|---|---|---|---|
+| `COOPNET=1` | `build/us_pc/sm64coopdx` | 87 662 472 | `a5e387026f3ceb1a2fb8823ca641d451c4efbf7d1bebd4bd23824f90b56b3a5f` |
+| `COOPNET=0` | `build/us_pc/sm64coopdx` | 85 807 096 | `93070194e9ffeddd4247450b781c4601b81fad5621c23f5b15ab47ff1b9285d8` |
+
+Воспроизводимо (`tests/p2p/sandbox/`):
+- sysroot из `.deb` (`dpkg-deb -x`) + `CPATH`/`LIBRARY_PATH`/`LD_LIBRARY_PATH`
+  на sysroot, fake `sdl2-config` (с multiarch-include для Debian SDL2),
+  python-shim для `hexdump` (используется в генерации звука);
+- заголовки: curl 7.88.1 (`include/curl` с GitHub), GLES2/KHR (Khronos
+  OpenGL/EGL Registry с GitHub), `zlib.h` — из node в системе;
+  симлинки `libz.so`/`libcurl.so` на системные runtime-библиотеки;
+- stub-библиотеки (`gen_stub_libs.py`): `libGL` + 15 транзитивных либ
+  `libSDL2.so` (asound, pulse, wayland-*, xkbcommon, libdecor, samplerate,
+  drm, gbm, Xi, Xfixes, Xrandr, Xcursor, Xss) с настоящими soname и
+  версиями символов — Mesa/ALSA/Wayland в песочнице нет;
+- команды: `tests/p2p/sandbox/build_sandbox.sh COOPNET=1` и `... COOPNET=0`
+  (между конфигурациями нужен `make clean`).
+
+**Оговорка:** бинарь линкуется и стартует (`--help` работает, CLI до SDL-init),
+но полноценно играть в песочнице нельзя: stub `libGL`/транзитивные либы +
+нет дисплея. Для запуска нужны настоящие `libgl1-mesa*`/`libglew*`/`libasound2`/
+`libpulse0`/wayland-библиотеки. Для проверки следующих фаз («компилируется и
+линкуется») этой схемы достаточно; `run.sh` harness'ы от GL не зависят.
+
 ## Что НЕ получилось в песочнице (честные пробелы фазы 0)
 
-- **Полная сборка игры (`make`) невозможна**: SDL2 отсутствует
-  (`./data/dynos.h:13: fatal error: SDL2/SDL.h`), ROM также нет.
-  `apt-get` недоступен (прокси пускает только github/pypi/npm).
-  Попытка `make -j4` (16 с): инструменты собрались, упала на SDL2-заголовках.
-  Baseline полной сборки — на машине с SDL2 + ROM (команды `COOPNET=1` и `=0` из плана).
 - **CBMC не запущен**: `api.github.com` отвечает (latest = cbmc-6.11.0),
   но редирект на `release-assets.githubusercontent.com` режется прокси
   (curl 35 SSL_ERROR_SYSCALL). Готово вместо запуска:
@@ -85,7 +114,7 @@ network_utils, sync_object): 5× leak, 5× dereference of possibly-NULL
 - [x] Harness'ы: packet_rw, reliable, ordered, mapping, sync_id — все из плана.
 - [x] gcc `-fanalyzer` baseline записан (10 предупреждений, файл в репозитории).
 - [ ] `cbmc --version` работает — **в песочнице недоступно (прокси)**, шаг: на машине пользователя `./tests/p2p/cbmc/fetch_cbmc.sh && ./tests/p2p/run.sh`.
-- [ ] Базовая сборка `make` (COOPNET=1/0) — **в песочнице недоступна (нет SDL2/ROM)**, шаг: на машине пользователя.
+- [x] Базовая сборка `make` (COOPNET=1/0) — обе конфигурации собраны (см. раздел «Полная сборка игры» выше, хэши зафиксированы).
 
 Следующая фаза по плану: фаза 1 — убрать серверный релей
 (`network.c:319,384`, `packet.c:206,224`), транспорты пока старые.
