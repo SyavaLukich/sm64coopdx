@@ -653,3 +653,42 @@ fanalyzer **12** без изменений. Полная сборка в пес�
 (слияние разрешает порядок epoch>global); invite со старым
 адресом хоста мёртв — после миграции нужен новый invite от
 нового хоста (его `get_lobby_secret` уже отдаёт свой IP:порт).
+
+## Windows x64 кросс-сборка (zig) — рецепт и грабли
+
+Рабочая команда (скомпилирован и проверен v4):
+
+    PATH=/tmp/winx/bin:$PATH make WINDOWS_BUILD=1 CROSS=x86_64-w64-mingw32- \
+      DISCORD_SDK=0 UPDATER=0 ICON=0 EXTRA_CFLAGS=-DSDL_MAIN_HANDLED \
+      OBJDUMP=objdump TARGET_ARCH=x86_64 -j2
+
+- Тулчейн: zig 0.17.1 (pip ziglang) + обёртки mingw32 в /tmp/winx/bin поверх
+  zig cc (режут -T windows.ld; -fsyntax-only -> полная компиляция во врем. .o;
+  на линковку добавляют -lcomdlg32 -l:libiob.a и первым /tmp/winx/lib/memoverride.o).
+  Статические либы в /tmp/winx/lib: libz.a, libglew32.a, libSDL2.a(+main),
+  libd3dcompiler.a, libcomdlg32.a, libiob.a, memoverride.o (скалярные mem/str замены).
+  hexdump в PATH — шим tests/p2p/sandbox/hexdump-shim.py (поддерживает только
+  Makefile-вызов -v -e '1/1 "0x%X,"').
+
+ГРАБЛИ 1: TARGET_ARCH=x86_64 ОБЯЗАТЕЛЕН. По умолчанию Makefile ставит
+TARGET_ARCH=native — zig собирает рантайм-библиотеки (compiler_rt, libunwind)
+под native CPU собирающей машины (AVX512) -> на обычном Windows 10 процесс
+падает ещё до main: 0xC000001d (illegal instruction). Значение "x86-64" zig
+отвергает (unknown CPU 'x86') — только "x86_64". Проверка post-build:
+capstone-скан по .pdata — 0 инструкций с ymm/zmm (31427 функций).
+
+ГРАБЛИ 2 (краш v3): pattern-rule %.inc.c генерирует через hexdump. Если при
+первой сборке hexdump отсутствовал/падал, остаётся ПУСТОЙ .inc.c, который
+make больше никогда не перегенерирует (новее исходного бинаря). Для ctl это
+дало: gSoundDataADSR размера 0 в .bss -> заголовок CTL читался из соседней
+таблицы TBL -> мусорные банки -> AV в patch_audio_bank (чтение drum/instrument
+по относительному указателю) через несколько секунд после старта.
+Диагностика после смерти: find build -name "*.inc.c" -empty + nm -S sound_data.o
+(gSoundDataADSR обязан быть D размером 0x2f580). Плюс ловушка GNU make:
+удаление intermediate .inc.c НЕ перегенерирует его, если .o новее бинаря —
+генерировать вручную шимом и touch, либо удалять и .o.
+
+Верификация v4: офлайн-симуляция bank_load+patch_audio_bank по всем 45 банкам
+CTL — все смещения внутри alloc; embedded CTL в exe байт-в-байт == файлу;
+AVX-скан чист. Версии: v1 5dcf02f (AVX512), v2 cbccc64 (AVX512),
+v3 04400d7 (пустой ctl -> краш в patch_audio_bank), v4 bfe7074 (фикс).
