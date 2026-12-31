@@ -19,6 +19,14 @@
 
 int main(void) {
     bool keep0, keep1, keep2;
+    /* CBMC допускает для nondet-_Bool байтовое представление помимо
+     * 0/1 (в контрпримере keep0 был байтом 0x80), а alive[] получает
+     * канонические true/false — прямое == на bool их не сравнивает.
+     * В настоящем C _Bool может хранить только 0/1, поэтому
+     * ограничиваем вход каноническими значениями. */
+    __CPROVER_assume(keep0 == 0 || keep0 == 1);
+    __CPROVER_assume(keep1 == 0 || keep1 == 1);
+    __CPROVER_assume(keep2 == 0 || keep2 == 1);
     bool keeps[3];
     keeps[0] = keep0; keeps[1] = keep1; keeps[2] = keep2;
 

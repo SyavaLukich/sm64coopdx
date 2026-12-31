@@ -28,9 +28,14 @@ static void packet_write_model(uint16_t cursor, uint16_t length) {
                      "packet_write: memcpy range stays within buffer[3000]");
     __CPROVER_assert((uint32_t)cursor + length <= PACKET_LENGTH,
                      "packet_write: cursor+length never exceeds PACKET_LENGTH");
-    for (uint16_t i = 0; i < length; i++) {
-        buffer_model[cursor + i] = 0x41;
-    }
+    /* memcpy записывает все байты [cursor, cursor+length). Цикл по i
+     * при length до 2999 не влезает в --unwind 20 из run.sh (падал
+     * unwinding assertion, а не свойство), поэтому представляем цикл
+     * одним символическим индексом i < length: проверяются все длины
+     * и все позиции, а не только первые 20 итераций. */
+    uint16_t i;
+    __CPROVER_assume(i < length);
+    buffer_model[cursor + i] = 0x41;
 }
 
 /* packet_read (packet_read_write.c), guard-часть */

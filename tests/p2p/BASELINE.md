@@ -562,3 +562,36 @@ cliopts.h, не сканируется). `PACKET_DESTINATION_SERVER` уже бы
 `062b664340bad686ca6dea545169d5553deba45463ca8a8da932b8456323bd32`),
 harness ALL GREEN, fanalyzer 12 без изменений, дифф симметричен
 (183+/183− по 46 файлам).
+
+### Пост-фаза 7. CBMC установлен и модели доказаны
+
+CBMC 6.11.0 наконец собран в песочнице из исходников (релизные
+ассеты GitHub по-прежнему режет прокси; apt мёртв). Цепочка:
+Distrotech-снапшоты m4 1.4.16 / flex 2.5.37 / bison 2.7.1 (с gnulib-
+патчами под glibc 2.36: `_IO_ftrylockfile`/`_IO_IN_BACKUP`/
+`_IO_ERR_SEEN`, SIGSTKSZ-константа; трюк с таймстемпами против
+попыток регенерации autotools) → cmake 3.27.9 (bootstrap,
+`-DCMAKE_USE_OPENSSL=OFF`) → CBMC (`-DWITH_JBMC=OFF`, `-Dsat_impl=cadical`
+с ручной подкладкой tarball'а CaDiCaL в кэш ExternalProject — наш
+cmake без OpenSSL не умеет https; `-Wno-error=register` под
+старый flex). Рецепт: `tests/p2p/sandbox/build_cbmc_from_source.sh`.
+
+Первый настоящий прогон моделей: `cbmc_mapping` — SUCCESS сразу,
+две другие упали на артефактах самих моделей (писались вслепую в
+фазе 0 и ни разу не исполнялись):
+
+- `cbmc_packet_rw`: цикл memcpy при `length` до 2999 не влезает в
+  `--unwind 20` — падал unwinding assertion, не свойство границ.
+  Модель переписана на один символический индекс `i < length`
+  (покрывает все длины и позиции; guard-assert'ы вне цикла и так
+  доказывали диапазон для любого `length`).
+- `cbmc_reliable_list`: CBMC допускает для nondet-`_Bool`
+  представление байтом 0x80, а `alive[]` каноническое 0/1 — прямое
+  `==` bool'ов давало ложный контрпример. Добавлен
+  `__CPROVER_assume(keep == 0 || keep == 1)` (в настоящем C `_Bool`
+  иного не хранит).
+
+Продакшн-код не тронут: `src/` в этом коммите не меняется, gcc-
+харнессы были зелёны до и после. Итог: `./tests/p2p/run.sh` —
+**ALL GREEN, включая CBMC 3/3 VERIFICATION SUCCESSFUL** (секция
+раньше всегда была SKIP).
