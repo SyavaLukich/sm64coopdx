@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <stdint.h>
 #include "socket.h" // platform socket API (moved here in phase 7)
 #include "pc/configfile.h"
 #include "pc/debuglog.h"
@@ -87,7 +88,13 @@ static bool p2p_sender_is_host(u8 localIndex) {
 }
 
 static void p2p_generate_session_token(void) {
-    srand((unsigned int)time(NULL));
+    /* The seed must differ between processes started in the same second
+     * (phase 8: a promoted peer's token must not collide with the dead
+     * host's — plain srand(time(NULL)) produced identical tokens).
+     * The ASLR address of a static has a different value per process. */
+    static volatile unsigned char tokenSeedAnchor = 0;
+    unsigned int seed = (unsigned int)time(NULL) ^ (unsigned int)(uintptr_t)&tokenSeedAnchor;
+    srand(seed);
     do {
         sSessionToken = ((u64)(u32)rand() << 48)
                       ^ ((u64)(u32)rand() << 32)
@@ -587,6 +594,47 @@ u64 p2p_ack_token(UNUSED u8 localIndex) {
 
 u64 p2p_session_token(void) {
     return sSessionToken;
+}
+
+void p2p_promote_to_host(void) {
+    /* P2P phase 8: this peer won the host election. Like a fresh host
+     * in initialize(): own session token (peers learn it from the
+     * migration announcement), no host-route state of our own. */
+    p2p_generate_session_token();
+    sHostLocalIndex = UNKNOWN_LOCAL_INDEX;
+    sHostPunched = false;
+    sHostHasAddr = false;
+    memset(&sHostAddr, 0, sizeof(sHostAddr));
+
+    /* The invite string (get_lobby_secret, NT_HOST branch) must point at
+     * our real endpoint: our socket was bound ephemerally as a peer, so
+     * read the actual port back and re-detect the LAN IP. */
+    struct sockaddr_in6 boundAddr;
+    memset(&boundAddr, 0, sizeof(boundAddr));
+#if defined(_WIN32)
+    int boundLen = sizeof(boundAddr);
+#else
+    socklen_t boundLen = sizeof(boundAddr);
+#endif
+    if (getsockname(sSocket, (SOCKADDR*)&boundAddr, &boundLen) == 0 && boundAddr.sin6_port != 0) {
+        sBoundPort = ntohs(boundAddr.sin6_port);
+    }
+    p2p_detect_self_ip();
+    if (sSelfIp[0]) { LOG_INFO("p2p: promoted self endpoint %s:%u", sSelfIp, sBoundPort); }
+    LOG_INFO("p2p: promoted to host, session token regenerated");
+}
+
+void p2p_accept_new_host(u8 localIndex, u64 token) {
+    if (localIndex >= MAX_PLAYERS) { return; }
+    sHostLocalIndex = localIndex;
+    /* Move the pre-bind host address onto the new host so zero-slot
+     * routes and get_id_str(0) stop showing the dead host. */
+    if (sPeers[localIndex].hasAddr) {
+        sHostAddr = sPeers[localIndex].addr;
+        sHostHasAddr = true;
+    }
+    if (token != 0) { sSessionToken = token; }
+    LOG_INFO("p2p: accepted new host at local %d, session token rotated", localIndex);
 }
 
 void p2p_set_session_token(u64 token) {

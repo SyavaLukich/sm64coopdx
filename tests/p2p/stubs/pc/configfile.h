@@ -25,4 +25,9 @@ struct PlayerPalette {
     Color parts[PLAYER_PART_MAX];
 };
 
+/* network_player.c (network_player_init) — как в настоящем src/pc/configfile.h */
+extern char         configPlayerName[MAX_CONFIG_STRING];
+extern unsigned int configPlayerModel;
+extern struct PlayerPalette configPlayerPalette;
+
 #endif

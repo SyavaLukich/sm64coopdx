@@ -23,6 +23,17 @@
 
 extern struct NetworkSystem gNetworkSystemP2p;
 
+/* --- API миграции хоста (фаза 8) --- */
+
+/* Локальный игрок стал хостом (выборы после потери старого хоста):
+ * генерирует новый sessionToken, сбрасывает pre-bind состояние хоста
+ * (sHostAddr/sHostLocalIndex) и освежает bound-порт/LAN-IP для инвайта. */
+void p2p_promote_to_host(void);
+/* Пир принял нового хоста: ротирует sessionToken на токен нового хоста
+ * и привязывает маршруты к его слоту (endpoint уже в таблице пиров —
+ * миграция не меняет endpoint'ы, punch-состояние сохраняется). */
+void p2p_accept_new_host(u8 localIndex, u64 token);
+
 /* --- API для packet_p2p.c (обработчики PUNCH/PUNCH_ACK) --- */
 
 /* Токен для исходящего PUNCH. У хоста всегда свой sessionToken,

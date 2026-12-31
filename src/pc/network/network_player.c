@@ -215,8 +215,8 @@ void network_player_update(void) {
 
     // P2P phase 3: mesh liveness — every peer pings everyone (loop above),
     // drops silent peers on timeout and keepalives the rest. The host is
-    // just another peer here; losing it still ends the session on clients
-    // via network_player_disconnected(0) -> network_shutdown.
+    // just another peer here; losing it triggers a phase-8 migration
+    // election from network_player_disconnected instead of a shutdown.
     for (s32 i = 1; i < MAX_PLAYERS; i++) {
         struct NetworkPlayer *np = &gNetworkPlayers[i];
         if (!np->connected && i > 0) { continue; }
@@ -238,14 +238,22 @@ extern bool gCurrentlyJoining;
 u8 network_player_connected(enum NetworkPlayerType type, u8 globalIndex, u8 modelIndex, const struct PlayerPalette* palette, const char* name, const char* discordId) {
     // translate globalIndex to localIndex
     u8 localIndex = globalIndex;
-    if (gNetworkType == NT_HOST) {
-        localIndex = globalIndex;
-    } else if (type == NPT_HOST) {
-        localIndex = 1;
-    } else if (type == NPT_LOCAL) {
+    if (type == NPT_LOCAL) {
         localIndex = 0;
+    } else if (type == NPT_HOST) {
+        // Join-time host entry: before the local player exists there is
+        // no mapping to consult yet (legacy slot 1); afterwards use the
+        // single mapping (the host is not necessarily global 0 since
+        // phase 8 host migration).
+        localIndex = (gNetworkPlayerLocal != NULL) ? network_local_index_from_global(globalIndex) : 1;
     } else if (gNetworkPlayerLocal != NULL) {
-        localIndex = globalIndex + ((globalIndex < gNetworkPlayerLocal->globalIndex) ? 1 : 0);
+        // P2P phase 8: one mapping for everybody. For the founding
+        // host (global 0) it equals identity; for a promoted host it
+        // preserves the peer slot layout created before promotion
+        // (the old NT_HOST identity branch misplaced new entries).
+        localIndex = network_local_index_from_global(globalIndex);
+    } else if (gNetworkType == NT_HOST) {
+        localIndex = globalIndex;
     } else {
         assert(false);
     }
@@ -348,13 +356,14 @@ u8 network_player_connected(enum NetworkPlayerType type, u8 globalIndex, u8 mode
 }
 
 u8 network_player_disconnected(u8 globalIndex) {
-    if (globalIndex == 0) {
-        if (gNetworkType == NT_HOST) {
-            LOG_ERROR("player disconnected, but it's local.. this shouldn't happen!");
-            return UNKNOWN_GLOBAL_INDEX;
-        } else {
-            network_shutdown(true, false, true, false);
-        }
+    // P2P phase 8: losing the host no longer ends the session. A peer
+    // falls through to the normal disconnect cleanup below and the
+    // election hook at the end of the successful path runs instead of
+    // network_shutdown. (The role can sit on any globalIndex now.)
+    bool isHost = (gNetworkPlayerHost != NULL && gNetworkPlayerHost->globalIndex == globalIndex);
+    if (isHost && gNetworkType == NT_HOST) {
+        LOG_ERROR("player disconnected, but it's local.. this shouldn't happen!");
+        return UNKNOWN_GLOBAL_INDEX;
     }
 
     if (globalIndex == UNKNOWN_GLOBAL_INDEX) {
@@ -400,6 +409,13 @@ u8 network_player_disconnected(u8 globalIndex) {
 
         // reset mario state
         init_mario_single_from_save_file(&gMarioStates[i], i);
+
+        // P2P phase 8: the host just went away (or was already gone and
+        // the player we just dropped was the electee) — run an election.
+        // A peer that wins promotes itself and announces the takeover.
+        if (gNetworkType == NT_PEER && gNetworkPlayerHost != NULL && !gNetworkPlayerHost->connected) {
+            network_host_migration_on_host_lost();
+        }
 
         return i;
     }
@@ -486,6 +502,7 @@ void network_player_update_course_level(struct NetworkPlayer* np, s16 courseNum,
 void network_player_shutdown(bool popup) {
     gNetworkPlayerLocal = NULL;
     gNetworkPlayerHost = NULL;
+    network_host_migration_reset(); // P2P phase 8: fresh session, fresh epoch
     for (s32 i = 0; i < MAX_PLAYERS; i++) {
         struct NetworkPlayer *networkPlayer = &gNetworkPlayers[i];
         memset(networkPlayer, 0, sizeof(struct NetworkPlayer));

@@ -53,9 +53,16 @@ struct Object {
     f32 oPosZ;
 };
 
+/* network_player.c (harness_host_migration): update_model пишет
+ * m->character и читает character->modelId. */
+struct Character {
+    s32 modelId;
+};
+
 struct MarioState {
     struct Object* marioObj;
     struct Object* heldByObj;
+    struct Character* character;
     f32 pos[3];
 };
 

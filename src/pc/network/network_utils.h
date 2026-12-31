@@ -13,6 +13,8 @@ u8 network_local_index_from_global(u8 globalIndex);
 bool network_is_server(void);
 /* |description|Gets the local index of the host (global index 0); 0 before joining or when hosting|descriptionEnd| */
 u8 network_host_local_index(void);
+/* |description|Gets the global index of the current host (0 before joining / the original host, the elected peer after a phase-8 migration)|descriptionEnd| */
+u8 network_host_global_index(void);
 /* |description|Checks if you are a moderator in the current lobby|descriptionEnd| */
 bool network_is_moderator(void);
 

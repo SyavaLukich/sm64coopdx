@@ -24,7 +24,7 @@ void network_receive_leaving(struct Packet* p) {
      * be able to disconnect someone else. (Unknown senders were already
      * refused in packet_receive: PACKET_LEAVING is not allowlisted.) */
     u8 senderGlobalIndex = network_global_index_from_local(p->localIndex);
-    if (globalIndex != senderGlobalIndex && senderGlobalIndex != 0) {
+    if (globalIndex != senderGlobalIndex && senderGlobalIndex != network_host_global_index()) {
         LOG_ERROR("Leaving for %d came from non-host peer %d... refuse!", globalIndex, senderGlobalIndex);
         return;
     }

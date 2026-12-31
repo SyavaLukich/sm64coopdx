@@ -32,8 +32,9 @@ u8 network_local_index_from_global(u8 globalIndex) {
 
     u8 selfGlobalIndex = gNetworkPlayerLocal->globalIndex;
     if (selfGlobalIndex == globalIndex) { return 0; } // me
-    if (globalIndex == 0 && selfGlobalIndex != 0) { return 1; } // host
-
+    // Everyone else shifts by one past our own slot 0. (The founding
+    // host, global 0, lands on slot 1 by this formula — no special
+    // case; and since phase 8 the host need not be global 0 at all.)
     return globalIndex + ((globalIndex < selfGlobalIndex) ? 1 : 0);
 }
 
@@ -42,11 +43,21 @@ bool network_is_server(void) {
     return gNetworkType == NT_HOST;
 }
 
+u8 network_host_global_index(void) {
+    // P2P phase 8: the host is whoever gNetworkPlayerHost points at —
+    // globalIndex 0 for the original host, the elected peer after a
+    // migration. Before anyone is connected (pre-join) fall back to 0
+    // so transport slot-0 routing keeps its historical meaning.
+    return (gNetworkPlayerHost != NULL) ? gNetworkPlayerHost->globalIndex : 0;
+}
+
 u8 network_host_local_index(void) {
     // P2P phase 4: single source of truth for "where is the host" —
     // 0 when hosting or before joining (transports route slot 0 to the
     // host endpoint pre-join), the host's slot after joining.
-    u8 localIndex = network_local_index_from_global(0);
+    // Phase 8: the host's globalIndex comes from gNetworkPlayerHost,
+    // not a hardcoded 0.
+    u8 localIndex = network_local_index_from_global(network_host_global_index());
     return (localIndex == UNKNOWN_LOCAL_INDEX) ? 0 : localIndex;
 }
 

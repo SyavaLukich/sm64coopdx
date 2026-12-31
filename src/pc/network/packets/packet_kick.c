@@ -29,10 +29,11 @@ void network_receive_kick(struct Packet* p) {
         return;
     }
 
-    // P2P phase 3: only the host (globalIndex 0) may kick. Before anyone is
+    // P2P phase 3: only the host may kick (phase 8: whoever the current
+    // host is, not necessarily globalIndex 0). Before anyone is
     // connected (join handshake) kicks are still accepted, as before.
     bool fromHost = (p->localIndex != UNKNOWN_LOCAL_INDEX
-        && network_global_index_from_local(p->localIndex) == 0);
+        && network_global_index_from_local(p->localIndex) == network_host_global_index());
     if (!fromHost && network_player_any_connected()) {
         LOG_ERROR("Kick came from non-host... refuse!");
         return;

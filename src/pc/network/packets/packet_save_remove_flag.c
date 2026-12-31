@@ -74,7 +74,7 @@ void network_receive_save_remove_flag(struct Packet* p) {
 
     if (gNetworkType == NT_PEER) {
         // peers only accept flag pushes from the host
-        if (network_global_index_from_local(p->localIndex) != 0) {
+        if (network_global_index_from_local(p->localIndex) != network_host_global_index()) {
             LOG_ERROR("save remove flag came from non-host... refuse!");
             return;
         }

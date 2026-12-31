@@ -84,6 +84,9 @@ enum PacketType {
     PACKET_PEER_JOINED,
     PACKET_PEER_LEFT,
 
+    // P2P phase 8: host migration announcement (new host -> all)
+    PACKET_HOST_MIGRATION,
+
     ///
     PACKET_CUSTOM = 255,
 };
@@ -389,6 +392,11 @@ void network_send_peer_joined(struct NetworkPlayer* np);
 void network_receive_peer_joined(struct Packet* p);
 void network_send_peer_left(u8 globalIndex);
 void network_receive_peer_left(struct Packet* p);
+void network_send_host_migration(void);
+void network_receive_host_migration(struct Packet* p);
+u32 network_host_epoch(void);
+void network_host_migration_reset(void);
+void network_host_migration_on_host_lost(void);
 
 // packet_p2p.c
 void network_send_punch(u8 localIndex);

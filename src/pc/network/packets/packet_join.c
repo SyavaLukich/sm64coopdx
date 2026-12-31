@@ -100,25 +100,36 @@ void network_send_join(struct Packet* joinRequestPacket) {
 
     // figure out id
     u8 globalIndex = joinRequestPacket->localIndex;
-    u8 connectedCount = 1;
+    if (globalIndex != UNKNOWN_LOCAL_INDEX) {
+        // The transport already picked a slot for the joiner. At the
+        // founding host slots are identities; at a promoted host
+        // (phase 8) they are not — invert the slot mapping.
+        globalIndex = network_global_index_from_local(globalIndex);
+    }
+    u8 connectedCount = 0;
+    for (u32 i = 0; i < MAX_PLAYERS; i++) {
+        if (gNetworkPlayers[i].connected) { connectedCount++; }
+    }
     if (globalIndex == UNKNOWN_LOCAL_INDEX) {
-        for (u32 i = 1; i < MAX_PLAYERS; i++) {
-            if (!gNetworkPlayers[i].connected) {
-                globalIndex = i;
-                break;
-            } else {
-                connectedCount++;
+        // Smallest unused global (0 stays reserved for the founder);
+        // scanning free slots here would hand a promoted host a
+        // global that is already taken (possibly its own).
+        for (u32 g = 1; g < MAX_PLAYERS; g++) {
+            bool used = false;
+            for (u32 i = 0; i < MAX_PLAYERS; i++) {
+                if (gNetworkPlayers[i].connected && gNetworkPlayers[i].globalIndex == g) { used = true; break; }
             }
+            if (!used) { globalIndex = (u8)g; break; }
         }
-        if (globalIndex == UNKNOWN_LOCAL_INDEX || connectedCount >= gServerSettings.maxPlayers) {
-            network_send_kick(0, EKT_FULL_PARTY);
-            return;
-        }
+    }
+    if (globalIndex == UNKNOWN_LOCAL_INDEX || connectedCount >= gServerSettings.maxPlayers) {
+        network_send_kick(0, EKT_FULL_PARTY);
+        return;
     }
     LOG_INFO("chose globalIndex: %d", globalIndex);
 
     // do connection event
-    network_player_connected(NPT_PEER, globalIndex, sJoinRequestPlayerModel, &sJoinRequestPlayerPalette, sJoinRequestPlayerName, sJoinRequestDiscordId);
+    u8 hostLocalIndex = network_player_connected(NPT_PEER, globalIndex, sJoinRequestPlayerModel, &sJoinRequestPlayerPalette, sJoinRequestPlayerName, sJoinRequestDiscordId);
 
     fs_file_t* fp = fs_open(SAVE_FILENAME);
     if (fp != NULL) {
@@ -152,15 +163,20 @@ void network_send_join(struct Packet* joinRequestPacket) {
     u64 sessionToken = (gNetworkSystem == &gNetworkSystemP2p) ? p2p_session_token() : 0;
     packet_write(&p, &sessionToken, sizeof(u64));
 
-    network_send_to(globalIndex, &p);
+    // P2P phase 8: tell the joiner who the host is (not necessarily
+    // global 0 after a host migration)
+    u8 hostGlobalIndex = gNetworkPlayerLocal->globalIndex;
+    packet_write(&p, &hostGlobalIndex, sizeof(u8));
+
+    network_send_to(hostLocalIndex, &p);
     LOG_INFO("sending join packet");
 
     // P2P phase 4: tell existing peers about the newcomer (+endpoint),
     // and give the joiner everyone's endpoints for direct punching
-    network_send_peer_joined(&gNetworkPlayers[globalIndex]);
-    network_send_peer_endpoints(globalIndex);
+    network_send_peer_joined(&gNetworkPlayers[hostLocalIndex]);
+    network_send_peer_endpoints(hostLocalIndex);
 
-    network_send_network_players(globalIndex);
+    network_send_network_players(hostLocalIndex);
 }
 
 void network_receive_join(struct Packet* p) {
@@ -218,8 +234,13 @@ void network_receive_join(struct Packet* p) {
         p2p_set_session_token(sessionToken);
     }
 
-    network_player_connected(NPT_HOST, 0, 0, &DEFAULT_MARIO_PALETTE, "Player", "0");
+    // P2P phase 8: the host need not be global 0 — read who it is and
+    // create the local player first so the host entry lands at its
+    // mapped slot (network_player_connected consults the mapping)
+    u8 hostGlobalIndex = 0;
+    packet_read(p, &hostGlobalIndex, sizeof(u8));
     network_player_connected(NPT_LOCAL, myGlobalIndex, configPlayerModel, &configPlayerPalette, configPlayerName, get_local_discord_id());
+    network_player_connected(NPT_HOST, hostGlobalIndex, 0, &DEFAULT_MARIO_PALETTE, "Player", "0");
     djui_chat_box_create();
 
     save_file_load_all(TRUE);

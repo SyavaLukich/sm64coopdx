@@ -40,8 +40,10 @@ static u8 packet_read_endpoint(struct Packet* p, char* buf, u16 bufSize) {
 }
 
 static bool peer_sender_is_host(struct Packet* p) {
+    /* P2P phase 8: the host is whoever was elected, not necessarily
+     * globalIndex 0 anymore. */
     return (p->localIndex != UNKNOWN_LOCAL_INDEX
-        && network_global_index_from_local(p->localIndex) == 0);
+        && network_global_index_from_local(p->localIndex) == network_host_global_index());
 }
 
 static void peer_set_endpoint(u8 localIndex, char* endpointStr) {
@@ -170,7 +172,9 @@ void network_receive_peer_left(struct Packet* p) {
     u8 globalIndex = 0;
     packet_read(p, &globalIndex, sizeof(u8));
 
-    if (globalIndex >= MAX_PLAYERS || globalIndex == 0) { return; }
+    /* P2P phase 8: a former host (global 0) is an ordinary peer now and
+     * can be kicked like anyone; only the current host is exempt. */
+    if (globalIndex >= MAX_PLAYERS || globalIndex == network_host_global_index()) { return; }
     if (!peer_sender_is_host(p)) {
         LOG_ERROR("peer left came from non-host... refuse!");
         return;

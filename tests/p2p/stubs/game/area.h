@@ -4,6 +4,7 @@
 #include <PR/ultratypes.h>
 
 extern s16 gCurrCourseNum;
+extern s16 gCurrActNum;
 extern s16 gCurrActStarNum;
 extern s16 gCurrLevelNum;
 extern s16 gCurrAreaIndex;

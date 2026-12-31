@@ -82,10 +82,11 @@ void network_receive_network_players(struct Packet *p) {
         LOG_ERROR("received list of clients as a non-client");
         return;
     }
-    // P2P phase 3: player lists only come from the host (globalIndex 0).
+    // P2P phase 3: player lists only come from the host (phase 8: the
+    // current host, not necessarily globalIndex 0).
     // Before anyone is connected (join handshake) they are still accepted.
     bool fromHost = (p->localIndex != UNKNOWN_LOCAL_INDEX
-        && network_global_index_from_local(p->localIndex) == 0);
+        && network_global_index_from_local(p->localIndex) == network_host_global_index());
     if (!fromHost && network_player_any_connected()) {
         LOG_ERROR("list of clients came from non-host... refuse!");
         return;
@@ -130,7 +131,12 @@ void network_receive_network_players(struct Packet *p) {
                 np->currAreaSyncValid = areaSyncValid;
                 network_player_update_course_level(np, courseNum, actNum, levelNum, areaIndex);
                 LOG_INFO("received network player location (%d, %d, %d, %d)", courseNum, actNum, levelNum, areaIndex);
-                if (gNetworkType == NT_PEER && globalIndex != 0 && localIndex != 0) {
+                // Bind remote endpoints from the list — except the current
+                // host's, already bound by JOIN / host migration (its
+                // networkId here is the sender-side view). Phase 8: the
+                // host is not necessarily global 0 anymore, and the old
+                // global 0 is now an ordinary peer whose binding matters.
+                if (gNetworkType == NT_PEER && localIndex != 0 && &gNetworkPlayers[localIndex] != gNetworkPlayerHost) {
                     gNetworkSystem->save_id(localIndex, networkId);
                 }
             } else {

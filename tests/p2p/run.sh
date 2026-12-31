@@ -98,10 +98,10 @@ run_cbmc() {
         return
     fi
     echo "== CBMC: $cbmc_bin ($($cbmc_bin --version | head -1)) =="
-    # Все три модели — инварианты должны ДОКАЗАТЬСЯ.
+    # Все модели — инварианты должны ДОКАЗАТЬСЯ.
     # (cbmc_reliable_list раньше показывала контрпример бага forget_all;
     #  после фикса фазы 1 модель обновлена и ждёт SUCCESS.)
-    for spec in "cbmc_mapping:ok" "cbmc_packet_rw:ok" "cbmc_reliable_list:ok"; do
+    for spec in "cbmc_mapping:ok" "cbmc_packet_rw:ok" "cbmc_reliable_list:ok" "cbmc_host_election:ok"; do
         model=${spec%%:*}; expect=${spec##*:}
         echo "-- $model (expect: $expect) --"
         out=$("$cbmc_bin" "tests/p2p/cbmc/$model.c" --bounds-check --pointer-check --unwind 20 2>&1)
@@ -136,6 +136,7 @@ build_and_run harness_reliable  tests/p2p/harness_reliable.c  "$COMMON" "$REL" "
 build_and_run harness_ordered   tests/p2p/harness_ordered.c   "$COMMON" "$ORD"
 build_and_run harness_sync_id   tests/p2p/harness_sync_id.c   "$COMMON" "$SYN"
 build_and_run harness_p2p       tests/p2p/harness_p2p.c src/pc/network/p2p/p2p.c src/pc/network/packets/packet_p2p.c src/pc/network/p2p/socket_linux.c
+build_and_run harness_host_migration tests/p2p/harness_host_migration.c src/pc/network/network_player.c src/pc/network/network_utils.c src/pc/network/packets/packet_read_write.c src/pc/network/packets/packet_reliable.c src/pc/network/packets/packet_peer.c src/pc/network/packets/packet_leaving.c src/pc/network/packets/packet_host_migration.c src/pc/network/packets/packet_p2p.c src/pc/network/p2p/p2p.c src/pc/network/p2p/socket_linux.c
 
 run_cbmc
 
