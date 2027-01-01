@@ -591,6 +591,15 @@ int main(int argc, char *argv[]) {
         if (gCLIOpts.p2pPublicIp[0]) {
             snprintf(configP2pPublicIp, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pPublicIp);
         }
+        if (gCLIOpts.p2pRelay[0]) {
+            snprintf(configP2pRelay, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pRelay);
+            snprintf(configP2pRoom, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pRoom);
+            snprintf(configLastInvite, MAX_CONFIG_STRING, "p2p-relay:%s:%s",
+                     gCLIOpts.p2pRelay, gCLIOpts.p2pRoom);
+        } else if (gCLIOpts.joinIp[0]) {
+            snprintf(configLastInvite, MAX_CONFIG_STRING, "p2p:%s:%u",
+                     gCLIOpts.joinIp, configJoinPort ? configJoinPort : DEFAULT_PORT);
+        }
         network_init(NT_PEER, false);
     } else if (gCLIOpts.network == NT_HOST) {
         if (gCLIOpts.networkPort != 0) {
@@ -598,6 +607,12 @@ int main(int argc, char *argv[]) {
         }
         if (gCLIOpts.p2pPublicIp[0]) {
             snprintf(configP2pPublicIp, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pPublicIp);
+        }
+        if (gCLIOpts.p2pRelay[0]) {
+            snprintf(configP2pRelay, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pRelay);
+            snprintf(configP2pRoom, MAX_CONFIG_STRING, "%s", gCLIOpts.p2pRoom);
+            snprintf(configLastInvite, MAX_CONFIG_STRING, "p2p-relay:%s:%s",
+                     gCLIOpts.p2pRelay, gCLIOpts.p2pRoom);
         }
 
         // horrible, hacky fix for mods that access marioObj straight away

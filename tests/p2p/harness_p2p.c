@@ -34,6 +34,10 @@ enum NetworkType gNetworkType = NT_NONE;
 struct NetworkPlayer gNetworkPlayers[MAX_PLAYERS];
 unsigned int configP2pPort = 0;
 char configP2pPublicIp[MAX_CONFIG_STRING] = "";
+char configP2pRelay[MAX_CONFIG_STRING] = "";
+char configP2pRoom[MAX_CONFIG_STRING] = "";
+unsigned int configP2pUpnp = 0; /* харнессам UPnP не нужен (STUN всё равно не достучится) */
+char configLastInvite[MAX_CONFIG_STRING] = "";
 unsigned int configJoinPort = 0;
 char configJoinIp[MAX_CONFIG_STRING] = "";
 

@@ -46,6 +46,25 @@ static bool sPunchWarned = false;
 /* P2P phase 6: публичный endpoint хоста для инвайтов (Discord/панель хоста). */
 static u16 sBoundPort = 0;
 static char sSelfIp[64] = { 0 };
+
+/* --- Фаза 9: резервные каналы (реле через хоста / standalone-реле) --- */
+/* Конверты транспорта (префикс перед пакетом). Типы пакетов < 59,
+ * PACKET_CUSTOM = 255 — маркеры 0xF2/0xFE свободны. */
+#define P2P_RELAY_MARKER 0xF2    /* [0xF2][srcGlobal][packet] — через реле */
+#define P2P_VIAHOST_MARKER 0xFE  /* [0xFE][srcGlobal][packet] — через хоста */
+#define P2P_RELAY_DEFAULT_PORT 7779
+#define P2P_VIAHOST_AFTER_FRAMES 120 /* ~2 с без punch'а — релеим через хоста */
+
+static u32 sUnpunchedFrames[MAX_PLAYERS];
+static bool sRelayConfigured = false;
+static struct sockaddr_in6 sRelayAddr;
+static char sRelayAddrStr[MAX_CONFIG_STRING] = { 0 }; /* нормализованный "IP:port" */
+static char sRelayRoomStr[MAX_CONFIG_STRING] = { 0 };
+static u32 sRelayRoomCode = 0;
+static u8 sRelaySlot = 0xFF; /* 0xFF — слот релея ещё не назначен */
+static u8 sSlotByGlobal[256]; /* global -> relay slot (0xFF = неизвестно) */
+static u32 sRelayJoinTimer = 0;
+static bool sRelayFailedWarned = false;
 /* Раньше жило в socket.c; socket-транспорт исключён из сборки в фазе 6. */
 char gGetHostName[MAX_CONFIG_STRING] = "";
 
@@ -64,7 +83,10 @@ static void p2p_bind_peer(u8 localIndex, const struct sockaddr_in6* addr) {
     if (!peer->hasAddr || !p2p_addr_equal(&peer->addr, addr)) {
         /* новый endpoint (ремаппинг NAT / переподключение) — пробиваем заново */
         peer->punched = false;
+        sUnpunchedFrames[localIndex] = 0;
     }
+    /* фаза 9: в реле-режиме пробивка не нужна — трафик идёт через реле */
+    if (sRelayConfigured) { peer->punched = true; }
     peer->addr = *addr;
     peer->hasAddr = true;
 }
@@ -249,6 +271,117 @@ static void p2p_detect_self_ip(void) {
     socket_shutdown(probe);
 }
 
+/* --- Фаза 9: хелперы global<->local, реле, обнаружение NAT --- */
+
+static u8 p2p_my_global(void) {
+    return (u8)gNetworkPlayers[0].globalIndex;
+}
+
+/* localIndex по globalIndex: сначала подключённые, затем любой слот. */
+static u8 p2p_local_from_global(u8 globalIdx) {
+    for (u8 pass = 0; pass < 2; pass++) {
+        for (u8 i = 0; i < MAX_PLAYERS; i++) {
+            if (gNetworkPlayers[i].globalIndex == globalIdx
+                && (pass == 1 || gNetworkPlayers[i].connected || i == 0)) {
+                return i;
+            }
+        }
+    }
+    return UNKNOWN_LOCAL_INDEX;
+}
+
+/* Хеш кода комнаты релея (должен совпадать с tools/p2p_relay.c). */
+static u32 p2p_room_hash(const char* code) {
+    u32 h = 5381;
+    while (code && *code) {
+        h = h * 33 + (u32)(unsigned char)*code;
+        code++;
+    }
+    return h;
+}
+
+/* Резолв configP2pRelay ("IP[:port]") в sRelayAddr; хосту без кода
+ * комнаты генерирует шестизначный. false — реле недоступно. */
+static bool p2p_relay_resolve(bool isHost) {
+    sRelayConfigured = false;
+    sRelaySlot = 0xFF;
+    sRelayRoomCode = 0;
+    sRelayAddrStr[0] = '\0';
+    sRelayRoomStr[0] = '\0';
+    memset(sSlotByGlobal, 0xFF, sizeof(sSlotByGlobal));
+    if (!configP2pRelay[0]) { return false; }
+
+    struct sockaddr_in6 addr;
+    memset(&addr, 0, sizeof(addr));
+    if (!p2p_parse_endpoint(configP2pRelay, &addr)) {
+        char withPort[MAX_CONFIG_STRING + 16];
+        snprintf(withPort, sizeof(withPort), "%s:%d", configP2pRelay, P2P_RELAY_DEFAULT_PORT);
+        if (!p2p_parse_endpoint(withPort, &addr)) {
+            LOG_ERROR("p2p: cannot resolve relay address '%s'", configP2pRelay);
+            return false;
+        }
+    }
+    sRelayAddr = addr;
+    {
+        char buf[80];
+        if (p2p_format_endpoint(&addr, buf, sizeof(buf))) {
+            snprintf(sRelayAddrStr, sizeof(sRelayAddrStr), "%s", buf);
+        } else {
+            snprintf(sRelayAddrStr, sizeof(sRelayAddrStr), "%s", configP2pRelay);
+        }
+    }
+    if (configP2pRoom[0]) {
+        snprintf(sRelayRoomStr, sizeof(sRelayRoomStr), "%s", configP2pRoom);
+    } else if (isHost) {
+        static volatile unsigned char seedAnchor = 0;
+        unsigned int seed = (unsigned int)time(NULL) ^ (unsigned int)(uintptr_t)&seedAnchor;
+        srand(seed);
+        snprintf(sRelayRoomStr, sizeof(sRelayRoomStr), "%06u", (unsigned int)(rand() % 1000000));
+        snprintf(configP2pRoom, sizeof(configP2pRoom), "%s", sRelayRoomStr);
+    } else {
+        LOG_ERROR("p2p: relay configured but no room code");
+        return false;
+    }
+    sRelayRoomCode = p2p_room_hash(sRelayRoomStr);
+    sRelayConfigured = true;
+    LOG_INFO("p2p: relay %s room %s", sRelayAddrStr, sRelayRoomStr);
+    return true;
+}
+
+/* JOIN_ROOM на реле (повторяется из update(), пока не придёт ASSIGN). */
+static void p2p_relay_send_join(void) {
+    u8 msg[5];
+    u32 room = sRelayRoomCode;
+    memcpy(msg, &room, 4);
+    msg[4] = 1; /* RELAY_JOIN_ROOM */
+    p2p_socket_send(sSocket, &sRelayAddr, msg, sizeof(msg));
+}
+
+void p2p_nat_ensure_detected(void) {
+    unsigned int port = configP2pPort ? configP2pPort : DEFAULT_PORT;
+    if (p2p_nat_detected_for_port((u16)port)) { return; }
+    if (!sSelfIp[0]) { p2p_detect_self_ip(); }
+    p2p_nat_detect((u16)port, sSelfIp, INVALID_SOCKET, configP2pUpnp != 0);
+}
+
+const char* p2p_detected_endpoint(void) {
+    static char endpoint[80] = { 0 };
+    const char* ip = p2p_nat_invite_ip();
+    if (ip == NULL) { return NULL; }
+    unsigned int port = p2p_nat_invite_port();
+    if (port == 0) { port = configP2pPort ? configP2pPort : DEFAULT_PORT; }
+    if (strchr(ip, ':') != NULL) {
+        snprintf(endpoint, sizeof(endpoint), "[%s]:%u", ip, port);
+    } else {
+        snprintf(endpoint, sizeof(endpoint), "%s:%u", ip, port);
+    }
+    return endpoint;
+}
+
+bool p2p_relay_active(void) {
+    return sRelayConfigured;
+}
+
 /* --- NetworkSystem callbacks --- */
 
 static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnecting) {
@@ -263,6 +396,14 @@ static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnec
     sPunchWarned = false;
     sBoundPort = 0;
     sSelfIp[0] = '\0';
+    memset(sUnpunchedFrames, 0, sizeof(sUnpunchedFrames));
+    memset(sSlotByGlobal, 0xFF, sizeof(sSlotByGlobal));
+    sRelayConfigured = false;
+    sRelaySlot = 0xFF;
+    sRelayRoomCode = 0;
+    sRelayJoinTimer = 0;
+    sRelayFailedWarned = false;
+    p2p_nat_reset();
 
     unsigned int port = (networkType == NT_PEER) ? configJoinPort : configP2pPort;
     if (port == 0) { port = DEFAULT_PORT; }
@@ -289,8 +430,17 @@ static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnec
         p2p_detect_self_ip();
         if (sSelfIp[0]) { LOG_INFO("p2p: self endpoint %s:%u", sSelfIp, port); }
 
+        /* фаза 9: авто-обнаружение NAT (кэш — если панель уже запускала) */
+        if (!p2p_nat_detected_for_port((u16)port)) {
+            p2p_nat_detect((u16)port, sSelfIp, sSocket, configP2pUpnp != 0);
+        }
+
         /* хост — авторитет сессии: его токен пиры выучат из PUNCH_ACK/JOIN */
         p2p_generate_session_token();
+
+        if (p2p_relay_resolve(true)) {
+            p2p_relay_send_join();
+        }
     } else if (networkType == NT_PEER) {
         memset(&sHostAddr, 0, sizeof(sHostAddr));
         sHostAddr.sin6_family = AF_INET6;
@@ -303,6 +453,10 @@ static bool ns_p2p_initialize(enum NetworkType networkType, UNUSED bool reconnec
         }
 
         gNetworkType = NT_PEER;
+
+        if (p2p_relay_resolve(false)) {
+            p2p_relay_send_join();
+        }
     }
 
     LOG_INFO("p2p: initialized");
@@ -417,7 +571,7 @@ static void ns_p2p_update(void) {
 
     /* --- приём: идентифицируем отправителя по таблице endpoint'ов --- */
     do {
-        u8 data[PACKET_LENGTH + 1];
+        u8 data[PACKET_LENGTH + 24];
         RX_ADDR_SIZE_TYPE rxAddrSize = sizeof(struct sockaddr_in6);
         memset(&sRxAddr, 0, sizeof(sRxAddr));
         int rc = recvfrom(sSocket, (char*)data, sizeof(data), 0, (struct sockaddr*)&sRxAddr, &rxAddrSize);
@@ -429,7 +583,80 @@ static void ns_p2p_update(void) {
             break;
         }
         u16 dataLength = (u16)rc;
-        SOFT_ASSERT(dataLength < PACKET_LENGTH);
+        SOFT_ASSERT(dataLength < PACKET_LENGTH + 24);
+
+        /* фаза 9: трафик через standalone-реле (источник — адрес релея) */
+        if (sRelayConfigured && p2p_addr_equal(&sRxAddr, &sRelayAddr)) {
+            if (dataLength >= 5) {
+                u32 room;
+                memcpy(&room, data, 4);
+                if (room == sRelayRoomCode) {
+                    if (data[4] == 2 && dataLength >= 6) {
+                        /* ASSIGN: реле назначило нам слот */
+                        if (sRelaySlot == 0xFF) {
+                            sRelaySlot = data[5];
+                            LOG_INFO("p2p: relay slot %d assigned", sRelaySlot);
+                        }
+                        continue;
+                    }
+                    if (data[4] == 4 && dataLength >= 8 && data[6] == P2P_RELAY_MARKER) {
+                        /* FROM: [room][opt][srcSlot][0xF2][srcGlobal][packet] */
+                        u8 srcGlobal = data[7];
+                        u8 senderLocal = p2p_local_from_global(srcGlobal);
+                        if (senderLocal == UNKNOWN_LOCAL_INDEX) { continue; }
+                        sSlotByGlobal[srcGlobal] = data[5];
+                        /* после вступления в сессию отсекаем broadcast-копии
+                         * чужих пакетов (destGlobalId в заголовке пакета) */
+                        if (sSessionToken != 0 && dataLength >= 13
+                            && data[12] != p2p_my_global()) { continue; }
+                        void* rxPtr = NULL;
+                        if (sPeers[senderLocal].hasAddr) {
+                            /* валидация endpoint'а в packet_receive ждёт
+                             * привязанный адрес отправителя, а не релея */
+                            sRxAddr = sPeers[senderLocal].addr;
+                            rxPtr = &sRxAddr;
+                        }
+                        network_receive(senderLocal, rxPtr, data + 8, (u16)(dataLength - 8));
+                        continue;
+                    }
+                }
+            }
+            continue; /* чужая комната или мусор с адреса релея */
+        }
+
+        /* фаза 9: конверт через хоста (peer -> host -> peer) */
+        if (dataLength >= 2 && data[0] == P2P_VIAHOST_MARKER) {
+            if (gNetworkType == NT_HOST) {
+                /* мы хост: пересылаем пиру-адресату как есть (конверт цел) */
+                if (dataLength >= 7) {
+                    u8 srcGlobal = data[1];
+                    u8 destGlobal = data[6]; /* конверт(2) + destGlobalId пакета (offset 4) */
+                    u8 srcLocal = p2p_local_from_global(srcGlobal);
+                    u8 destLocal = p2p_local_from_global(destGlobal);
+                    if (srcLocal != UNKNOWN_LOCAL_INDEX && destLocal != UNKNOWN_LOCAL_INDEX
+                        && destLocal != srcLocal && sPeers[destLocal].hasAddr
+                        && gNetworkPlayers[srcLocal].connected
+                        && gNetworkPlayers[destLocal].connected) {
+                        p2p_socket_send(sSocket, &sPeers[destLocal].addr, data, dataLength);
+                    }
+                }
+                continue;
+            }
+            /* мы пир: хост переслал нам пакет другого пира */
+            {
+                u8 srcGlobal = data[1];
+                u8 senderLocal = p2p_local_from_global(srcGlobal);
+                if (senderLocal == UNKNOWN_LOCAL_INDEX) { continue; }
+                if (sSessionToken != 0 && dataLength >= 7 && data[6] != p2p_my_global()) { continue; }
+                void* rxPtr = NULL;
+                if (sPeers[senderLocal].hasAddr) {
+                    sRxAddr = sPeers[senderLocal].addr;
+                    rxPtr = &sRxAddr;
+                }
+                network_receive(senderLocal, rxPtr, data + 2, (u16)(dataLength - 2));
+                continue;
+            }
+        }
 
         u8 localIndex = p2p_local_index_from_endpoint(&sRxAddr);
         if (localIndex != UNKNOWN_LOCAL_INDEX) {
@@ -443,6 +670,29 @@ static void ns_p2p_update(void) {
 
         network_receive(localIndex, &sRxAddr, data, dataLength);
     } while (true);
+
+    /* фаза 9: счётчик времени без punch'а (для реле через хоста) */
+    for (u8 i = 1; i < MAX_PLAYERS; i++) {
+        if (sPeers[i].hasAddr && !sPeers[i].punched && gNetworkPlayers[i].connected) {
+            sUnpunchedFrames[i]++;
+        } else {
+            sUnpunchedFrames[i] = 0;
+        }
+    }
+
+    /* фаза 9: реле ещё не назначило слот — повторяем JOIN_ROOM */
+    if (sRelayConfigured && sRelaySlot == 0xFF) {
+        sRelayJoinTimer++;
+        if ((sRelayJoinTimer % 30) == 0) {
+            p2p_relay_send_join();
+        }
+        if (sRelayJoinTimer > 60 * 10 && !sRelayFailedWarned) {
+            sRelayFailedWarned = true;
+            LOG_ERROR("p2p: relay did not assign a slot in 10s, falling back to direct");
+            sRelayConfigured = false;
+            djui_popup_create("P2P relay unreachable, falling back to direct connection.", 3);
+        }
+    }
 
     /* --- hole-punching: периодические PUNCH неподбитым пирам --- */
     sPunchTimer++;
@@ -487,6 +737,25 @@ static int ns_p2p_send(u8 localIndex, void* address, u8* data, u16 dataLength) {
     bool isZeroSlot = (localIndex == 0 || localIndex == UNKNOWN_LOCAL_INDEX);
     if (dataLength == 0) { return NO_ERROR; }
 
+    /* фаза 9: реле активно — весь трафик конвертом через реле.
+     * destSlot берём из заголовка пакета (destGlobalId); не знаем — broadcast
+     * (0xFF), получатели отфильтруют по destGlobalId после вступления. */
+    if (sRelayConfigured) {
+        if (sRelaySlot == 0xFF || dataLength < 5) {
+            return NO_ERROR; /* слот ещё не получен: reliable-ретрансмит позже */
+        }
+        u8 destSlot = sSlotByGlobal[data[4]];
+        u8 buf[PACKET_LENGTH + 24];
+        u32 room = sRelayRoomCode;
+        memcpy(buf, &room, 4);
+        buf[4] = 3; /* RELAY_DATA */
+        buf[5] = destSlot;
+        buf[6] = P2P_RELAY_MARKER;
+        buf[7] = p2p_my_global();
+        memcpy(buf + 8, data, dataLength);
+        return p2p_socket_send(sSocket, &sRelayAddr, buf, (u16)(dataLength + 8));
+    }
+
     /* punch-пакеты идут всегда: именно ими punched и устанавливается */
     bool isPunch = (data[0] == PACKET_P2P_PUNCH || data[0] == PACKET_P2P_PUNCH_ACK);
     /* хост на клиенте не гейтится: JOIN_REQUEST должен уйти до punch'а */
@@ -511,10 +780,29 @@ static int ns_p2p_send(u8 localIndex, void* address, u8* data, u16 dataLength) {
         return NO_ERROR;
     }
 
-    /* Игровой трафик неподбитому пиру не шлём: до punch'а пакет всё равно
-     * не дойдёт сквозь NAT, а reliable-уровень и ретрансмит JOIN_REQUEST
-     * закроют старт. Слот хоста у клиента исключён (см. выше). */
+    /* Игровой трафик неподбитому пиру напрями не шлём. Фаза 9: если пир
+     * подключён, а punch не пробился за ~2 с — релеим конвертом через хоста
+     * (peer -> host -> peer) вместо дропа; punch продолжается фоном.
+     * Слот хоста у клиента исключён (см. выше). */
     if (!isPunch && !toHost && (localIndex >= MAX_PLAYERS || !sPeers[localIndex].punched)) {
+        if (gNetworkType == NT_PEER && localIndex < MAX_PLAYERS
+            && sPeers[localIndex].hasAddr && gNetworkPlayers[localIndex].connected
+            && sUnpunchedFrames[localIndex] >= P2P_VIAHOST_AFTER_FRAMES
+            && dataLength >= 5) {
+            const struct sockaddr_in6* hostAddr = NULL;
+            if (sHostLocalIndex != UNKNOWN_LOCAL_INDEX && sPeers[sHostLocalIndex].hasAddr) {
+                hostAddr = &sPeers[sHostLocalIndex].addr;
+            } else if (sHostHasAddr) {
+                hostAddr = &sHostAddr;
+            }
+            if (hostAddr != NULL) {
+                u8 buf[PACKET_LENGTH + 24];
+                buf[0] = P2P_VIAHOST_MARKER;
+                buf[1] = p2p_my_global();
+                memcpy(buf + 2, data, dataLength);
+                return p2p_socket_send(sSocket, hostAddr, buf, (u16)(dataLength + 2));
+            }
+        }
         LOG_INFO("p2p: dropping packet type %d to unpunched peer %d", data[0], localIndex);
         return NO_ERROR;
     }
@@ -532,13 +820,22 @@ static void ns_p2p_get_lobby_id(char* destination, u32 destLength) {
 
 static void ns_p2p_get_lobby_secret(char* destination, u32 destLength) {
     // P2P phase 6: инвайт — "p2p:<ip>:<port>" (парсится в discord_activity.c).
-    // Хост: публичный IP из конфига или определённый LAN-IP; клиент:
-    // endpoint хоста, к которому подключён.
+    // Фаза 9: приоритет — реле, ручной публичный IP, авто-обнаружение, LAN-IP.
+    if (sRelayConfigured && sRelayRoomStr[0]) {
+        snprintf(destination, destLength, "p2p-relay:%s:%s", sRelayAddrStr, sRelayRoomStr);
+        return;
+    }
     if (gNetworkType == NT_HOST) {
-        const char* ip = configP2pPublicIp[0] ? configP2pPublicIp : sSelfIp;
-        unsigned int port = sBoundPort ? sBoundPort : configP2pPort;
-        if (port == 0) { port = DEFAULT_PORT; }
-        snprintf(destination, destLength, "p2p:%s:%u", ip, port);
+        unsigned int boundPort = sBoundPort ? sBoundPort : configP2pPort;
+        if (boundPort == 0) { boundPort = DEFAULT_PORT; }
+        const char* detected = p2p_detected_endpoint();
+        if (configP2pPublicIp[0]) {
+            snprintf(destination, destLength, "p2p:%s:%u", configP2pPublicIp, boundPort);
+        } else if (detected != NULL) {
+            snprintf(destination, destLength, "p2p:%s", detected);
+        } else {
+            snprintf(destination, destLength, "p2p:%s:%u", sSelfIp, boundPort);
+        }
     } else if (gNetworkType == NT_PEER) {
         snprintf(destination, destLength, "p2p:%s:%u", configJoinIp, configJoinPort ? configJoinPort : DEFAULT_PORT);
     } else {
@@ -558,6 +855,9 @@ static void ns_p2p_shutdown(UNUSED bool reconnecting) {
     sSessionToken = 0;
     sPunchTimer = 0;
     sPunchWarned = false;
+    sRelayConfigured = false;
+    sRelaySlot = 0xFF;
+    p2p_nat_reset();
     LOG_INFO("p2p: shutdown");
 }
 

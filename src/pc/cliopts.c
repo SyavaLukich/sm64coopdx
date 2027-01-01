@@ -28,6 +28,8 @@ static void print_help(void) {
     printf("--p2p-host [PORT]         Starts the game and hosts a P2P lobby on PORT (default: config p2p_port).\n");
     printf("--p2p-join IP [PORT]      Starts the game and joins a P2P host at IP:PORT (an invite 'p2p:IP:PORT' also works).\n");
     printf("--p2p-public-ip IP        Public IP announced in P2P invites (needed when behind NAT).\n");
+    printf("--p2p-relay IP[:PORT]     Route P2P traffic through a relay server (tools/p2p_relay.c).\n");
+    printf("--p2p-room CODE           Relay room code (generated invite: 'p2p-relay:IP:PORT:CODE').\n");
     printf("--playername PLAYERNAME   Starts the game with a specific playername.\n");
     printf("--playercount PLAYERCOUNT Starts the game with a specific player count limit.\n");
     printf("--skip-update-check       Skips the update check when loading the game.\n");
@@ -97,8 +99,24 @@ bool parse_cli_opts(int argc, char* argv[]) {
             gCLIOpts.network = NT_PEER;
             arg_string("--p2p-join <ip>", argv[++i], gCLIOpts.joinIp, IP_MAX_LEN);
             gCLIOpts.networkPort = DEFAULT_PORT;
+            // accept a full relay invite ("p2p-relay:IP:PORT:CODE") as the IP argument
+            if (!strncmp(gCLIOpts.joinIp, "p2p-relay:", 10)) {
+                char* body = gCLIOpts.joinIp + 10;
+                char* roomSep = strrchr(body, ':');
+                if (roomSep != NULL && roomSep[1] != '\0') {
+                    snprintf(gCLIOpts.p2pRoom, sizeof(gCLIOpts.p2pRoom), "%s", roomSep + 1);
+                    *roomSep = '\0';
+                    char* portSep = strrchr(body, ':');
+                    if (portSep != NULL) {
+                        gCLIOpts.networkPort = (unsigned int)strtoul(portSep + 1, NULL, 10);
+                        *portSep = '\0';
+                    }
+                    snprintf(gCLIOpts.p2pRelay, sizeof(gCLIOpts.p2pRelay), "%s:%u",
+                             body, gCLIOpts.networkPort ? gCLIOpts.networkPort : 7779);
+                    snprintf(gCLIOpts.joinIp, sizeof(gCLIOpts.joinIp), "%s", body);
+                }
             // accept a full invite ("p2p:IP:PORT") as the IP argument
-            if (!strncmp(gCLIOpts.joinIp, "p2p:", 4)) {
+            } else if (!strncmp(gCLIOpts.joinIp, "p2p:", 4)) {
                 memmove(gCLIOpts.joinIp, gCLIOpts.joinIp + 4, strlen(gCLIOpts.joinIp) - 3);
                 char* sep = strrchr(gCLIOpts.joinIp, ':');
                 if (sep != NULL && (sep[-1] == ']' || strchr(gCLIOpts.joinIp, '.') != NULL)) {
@@ -111,6 +129,10 @@ bool parse_cli_opts(int argc, char* argv[]) {
             }
         } else if (!strcmp(argv[i], "--p2p-public-ip") && (i + 1) < argc) {
             arg_string("--p2p-public-ip <ip>", argv[++i], gCLIOpts.p2pPublicIp, IP_MAX_LEN);
+        } else if (!strcmp(argv[i], "--p2p-relay") && (i + 1) < argc) {
+            arg_string("--p2p-relay <ip[:port]>", argv[++i], gCLIOpts.p2pRelay, MAX_CONFIG_STRING);
+        } else if (!strcmp(argv[i], "--p2p-room") && (i + 1) < argc) {
+            arg_string("--p2p-room <code>", argv[++i], gCLIOpts.p2pRoom, MAX_CONFIG_STRING);
         } else if (!strcmp(argv[i], "--playername") && (i + 1) < argc) {
             arg_string("--playername <playername>", argv[++i], gCLIOpts.playerName, MAX_CONFIG_STRING);
         } else if (!strcmp(argv[i], "--playercount") && (i + 1) < argc) {

@@ -11,27 +11,74 @@
 #include "pc/utils/misc.h"
 #include "pc/configfile.h"
 #include "pc/update_checker.h"
+// P2P phase 9: NAT-статус/инвайт и копирование в буфер обмена
+#include <SDL2/SDL.h>
+#include "djui_popup.h"
+#include "pc/network/p2p/p2p.h"
 
 static struct DjuiRect* sRectPort = NULL;
 static struct DjuiInputbox* sInputboxPort = NULL;
 static struct DjuiText* sTextInvite = NULL; // P2P phase 6
+static struct DjuiText* sTextNat = NULL;    // P2P phase 9
 
-// P2P phase 6: строка инвайта "p2p:<публичный IP>:<порт>" под полем порта.
+// P2P phase 6/9: строка инвайта под полем порта. Строит актуальный инвайт
+// (хост: секрет транспорта; до хоста: реле > конфиг > авто-обнаружение).
+static bool djui_panel_host_invite_build(char* out, size_t outSize) {
+    out[0] = '\0';
+    if (gNetworkType == NT_HOST && gNetworkSystem != NULL) {
+        gNetworkSystem->get_lobby_secret(out, (u32)outSize);
+    } else if (configP2pRelay[0] && configP2pRoom[0]) {
+        snprintf(out, outSize, "p2p-relay:%s:%s", configP2pRelay, configP2pRoom);
+    } else if (configP2pPublicIp[0]) {
+        snprintf(out, outSize, "p2p:%s:%u", configP2pPublicIp, configP2pPort ? configP2pPort : DEFAULT_PORT);
+    } else if (p2p_detected_endpoint() != NULL) {
+        snprintf(out, outSize, "p2p:%s", p2p_detected_endpoint());
+    }
+    return out[0] != '\0';
+}
+
+static void djui_panel_host_nat_text_set(void) {
+    if (sTextNat == NULL) { return; }
+    const char* text = "";
+    u8 r = 180, g = 180, b = 180;
+    if (configP2pRelay[0]) {
+        text = DLANG(HOST, NAT_RELAY);
+    } else {
+        switch (p2p_nat_status()) {
+            case P2P_NAT_PUBLIC:    text = DLANG(HOST, NAT_PUBLIC); break;
+            case P2P_NAT_FORWARDED: text = DLANG(HOST, NAT_FORWARDED); break;
+            case P2P_NAT_MAPPED:    text = DLANG(HOST, NAT_MAPPED); break;
+            case P2P_NAT_IPV6:      text = DLANG(HOST, NAT_IPV6); break;
+            case P2P_NAT_CGNAT:
+                text = DLANG(HOST, NAT_CGNAT);
+                r = 255; g = 170; b = 80;
+                break;
+            default: break;
+        }
+    }
+    djui_text_set_text(sTextNat, text);
+    djui_base_set_color(&sTextNat->base, r, g, b, 255);
+}
+
 static void djui_panel_host_invite_text_set(void) {
     if (sTextInvite == NULL) { return; }
     char buffer[192] = { 0 };
-    if (gNetworkType == NT_HOST && gNetworkSystem != NULL) {
-        char secret[128] = { 0 };
-        gNetworkSystem->get_lobby_secret(secret, sizeof(secret));
-        snprintf(buffer, sizeof(buffer), DLANG(HOST, INVITE), secret);
-    } else if (configP2pPublicIp[0]) {
-        char invite[128] = { 0 };
-        snprintf(invite, sizeof(invite), "p2p:%s:%u", configP2pPublicIp, configP2pPort ? configP2pPort : DEFAULT_PORT);
+    char invite[160] = { 0 };
+    if (djui_panel_host_invite_build(invite, sizeof(invite))) {
         snprintf(buffer, sizeof(buffer), DLANG(HOST, INVITE), invite);
     } else {
         snprintf(buffer, sizeof(buffer), DLANG(HOST, INVITE_HINT), configP2pPort ? configP2pPort : DEFAULT_PORT);
     }
     djui_text_set_text(sTextInvite, buffer);
+    djui_panel_host_nat_text_set();
+}
+
+static void djui_panel_host_copy_invite(UNUSED struct DjuiBase* caller) {
+    char invite[160] = { 0 };
+    if (djui_panel_host_invite_build(invite, sizeof(invite))) {
+        SDL_SetClipboardText(invite);
+        djui_popup_create(DLANG(HOST, INVITE_COPIED), 3);
+    }
 }
 
 static bool djui_panel_host_port_valid(void) {
@@ -77,9 +124,12 @@ static void djui_panel_host_do_host(struct DjuiBase* caller) {
 
     configP2pPort = atoi(sInputboxPort->buffer);
 
+    // P2P phase 9: обнаружение NAT до решения о предупреждении (идемпотентно)
+    if (gNetworkType != NT_HOST) { p2p_nat_ensure_detected(); }
+
     if (gNetworkType == NT_HOST) {
         network_rehost_begin();
-    } else if (configAmountOfPlayers == 1 || configHideNatWarning) {
+    } else if (configAmountOfPlayers == 1 || configHideNatWarning || configP2pRelay[0] != '\0') {
         network_reset_reconnect_and_rehost();
         djui_panel_do_host(false, true);
     } else {
@@ -94,7 +144,7 @@ void djui_panel_host_create(struct DjuiBase* caller) {
         false);
     struct DjuiBase* body = djui_three_panel_get_body(panel);
     {
-        struct DjuiRect* rect1 = djui_rect_container_create(body, 64); // порт + инвайт (фаза 6)
+        struct DjuiRect* rect1 = djui_rect_container_create(body, 128); // порт + инвайт + NAT + копирование (фазы 6/9)
         {
             sRectPort = djui_rect_container_create(&rect1->base, 32);
             djui_base_set_location(&sRectPort->base, 0, 0);
@@ -129,6 +179,19 @@ void djui_panel_host_create(struct DjuiBase* caller) {
             djui_base_set_alignment(&sTextInvite->base, DJUI_HALIGN_LEFT, DJUI_VALIGN_TOP);
             djui_base_set_color(&sTextInvite->base, 180, 180, 180, 255);
             djui_panel_host_invite_text_set();
+
+            sTextNat = djui_text_create(&rect1->base, "");
+            djui_base_set_size_type(&sTextNat->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
+            djui_base_set_size(&sTextNat->base, 1.0f, 32);
+            djui_base_set_location(&sTextNat->base, 0, 64);
+            djui_base_set_alignment(&sTextNat->base, DJUI_HALIGN_LEFT, DJUI_VALIGN_TOP);
+            djui_base_set_color(&sTextNat->base, 180, 180, 180, 255);
+            djui_panel_host_nat_text_set();
+
+            struct DjuiButton* copyButton = djui_button_create(&rect1->base, DLANG(HOST, COPY_INVITE), DJUI_BUTTON_STYLE_NORMAL, djui_panel_host_copy_invite);
+            djui_base_set_size_type(&copyButton->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
+            djui_base_set_size(&copyButton->base, 0.485f, 32);
+            djui_base_set_location(&copyButton->base, 0, 96);
         }
 
         struct DjuiRect* rect2 = djui_rect_container_create(body, 32);

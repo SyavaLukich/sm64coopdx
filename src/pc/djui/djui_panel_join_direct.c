@@ -9,6 +9,7 @@
 #include "pc/configfile.h"
 #include "pc/debuglog.h"
 #include "macros.h"
+#include <SDL2/SDL.h> // P2P phase 9: вставить инвайт из буфера обмена
 
 static struct DjuiInputbox* sInputboxIp = NULL;
 
@@ -102,6 +103,39 @@ static void djui_panel_join_direct_ip_text_set_new(void) {
     // copy original buffer for storing to gGetHostName
     memcpy(&orig_ip, &buffer, 256);
 
+    // P2P phase 9: принимаем инвайты релея "p2p-relay:IP:PORT:CODE"
+    if (!strncmp(buffer, "p2p-relay:", 10)) {
+        char* body = buffer + 10;
+        char* roomSep = strrchr(body, ':');
+        if (roomSep != NULL && roomSep[1] != '\0') {
+            char room[64] = { 0 };
+            snprintf(room, sizeof(room), "%s", roomSep + 1);
+            *roomSep = '\0';
+            char* portSep = strrchr(body, ':');
+            int relayPort = 7779;
+            if (portSep != NULL) {
+                relayPort = atoi(portSep + 1);
+                *portSep = '\0';
+            }
+            if (relayPort < 1 || relayPort > 65535) { relayPort = 7779; }
+            /* body — теперь хост релея (IPv4/хостнейм/[IPv6]) */
+            char hostOnly[256] = { 0 };
+            snprintf(hostOnly, sizeof(hostOnly), "%s", body);
+            size_t hostLen = strlen(hostOnly);
+            if (hostLen >= 2 && hostOnly[0] == '[' && hostOnly[hostLen - 1] == ']') {
+                memmove(hostOnly, hostOnly + 1, hostLen - 2);
+                hostOnly[hostLen - 2] = '\0';
+            }
+            snprintf(configP2pRelay, MAX_CONFIG_STRING, "%s:%d", body, relayPort);
+            snprintf(configP2pRoom, MAX_CONFIG_STRING, "%s", room);
+            snprintf(configJoinIp, MAX_CONFIG_STRING, "%s", hostOnly);
+            configJoinPort = (unsigned int)relayPort;
+            snprintf(gGetHostName, MAX_CONFIG_STRING, "%s", orig_ip);
+            snprintf(configLastInvite, MAX_CONFIG_STRING, "p2p-relay:%s:%s", configP2pRelay, room);
+            return;
+        }
+    }
+
     // P2P phase 6: принимаем инвайты формата "p2p:IP:PORT"
     if (!strncmp(buffer, "p2p:", 4)) {
         memmove(buffer, buffer + 4, 256 - 4);
@@ -171,11 +205,20 @@ static void djui_panel_join_direct_ip_text_set_new(void) {
     } else {
         configJoinPort = DEFAULT_PORT;
     }
+
+    /* фаза 9: прямой инвайт — реле прошлого подключения не активно;
+     * запоминаем инвайт для префилла поля при следующем входе */
+    configP2pRelay[0] = '\0';
+    configP2pRoom[0] = '\0';
+    snprintf(configLastInvite, MAX_CONFIG_STRING, "p2p:%s:%u", configJoinIp, configJoinPort);
 }
 
 static void djui_panel_join_direct_ip_text_set(struct DjuiInputbox* inputbox1) {
     char buffer[256] = { 0 };
-    if (strlen(configJoinIp) > 0 && configJoinPort != DEFAULT_PORT) {
+    if (configLastInvite[0]) {
+        /* фаза 9: последний использованный инвайт (в т.ч. реле) */
+        if (snprintf(buffer, 256, "%s", configLastInvite) < 0) { LOG_INFO("truncating IP"); }
+    } else if (strlen(configJoinIp) > 0 && configJoinPort != DEFAULT_PORT) {
         if (snprintf(buffer, 256, "%s:%d", configJoinIp, configJoinPort) < 0) { LOG_INFO("truncating IP"); }
     } else if (strlen(configJoinIp) > 0) {
         if (snprintf(buffer, 256, "%s", configJoinIp) < 0) { LOG_INFO("truncating IP"); }
@@ -199,6 +242,16 @@ void djui_panel_join_direct_do_join(struct DjuiBase* caller) {
     djui_panel_join_message_create(caller);
 }
 
+static void djui_panel_join_direct_paste(UNUSED struct DjuiBase* caller) {
+    char* text = SDL_GetClipboardText();
+    if (text != NULL) {
+        if (text[0] != '\0') {
+            djui_inputbox_set_text(sInputboxIp, text);
+        }
+        SDL_free(text);
+    }
+}
+
 void djui_panel_join_direct_create(struct DjuiBase* caller) {
     struct DjuiBase* defaultBase = NULL;
     struct DjuiThreePanel* panel = djui_panel_menu_create(DLANG(JOIN, JOIN_TITLE), false);
@@ -219,6 +272,10 @@ void djui_panel_join_direct_create(struct DjuiBase* caller) {
         djui_interactable_hook_value_change(&inputbox1->base, djui_panel_join_direct_ip_text_change);
         sInputboxIp = inputbox1;
         djui_panel_join_direct_ip_text_set(inputbox1);
+
+        /* фаза 9: вставить инвайт из буфера обмена в один клик */
+        struct DjuiButton* pasteButton = djui_button_create(body, DLANG(JOIN, PASTE), DJUI_BUTTON_STYLE_NORMAL, djui_panel_join_direct_paste);
+        djui_base_set_size(&pasteButton->base, 0.485f, 48);
 
         struct DjuiRect* rect2 = djui_rect_container_create(body, 64);
         {

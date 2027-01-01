@@ -12,6 +12,10 @@
 /* Поля, нужные p2p-транспорту (фаза 2); в игре — настоящие extern'ы. */
 extern unsigned int configP2pPort;
 extern char         configP2pPublicIp[MAX_CONFIG_STRING];
+extern char         configP2pRelay[MAX_CONFIG_STRING];
+extern char         configP2pRoom[MAX_CONFIG_STRING];
+extern unsigned int configP2pUpnp;
+extern char         configLastInvite[MAX_CONFIG_STRING];
 extern char         configJoinIp[MAX_CONFIG_STRING];
 extern unsigned int configJoinPort;
 

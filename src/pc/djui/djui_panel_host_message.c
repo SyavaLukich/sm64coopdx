@@ -13,6 +13,7 @@
 #include "engine/math_util.h"
 #include "audio/external.h"
 #include "sounds.h"
+#include "pc/network/p2p/p2p.h" // P2P phase 9: статус NAT для текста предупреждения
 
 static bool hideMessage = false;
 
@@ -51,7 +52,9 @@ void djui_panel_host_message_create(struct DjuiBase* caller) {
 
     f32 warningLines = 8;
     warningMessage = calloc(512, sizeof(char));
-    snprintf(warningMessage, 512, DLANG(HOST_MESSAGE, WARN_P2P_NAT), configP2pPort);
+    snprintf(warningMessage, 512,
+             (p2p_nat_status() == P2P_NAT_CGNAT) ? DLANG(HOST_MESSAGE, WARN_P2P_CGNAT) : DLANG(HOST_MESSAGE, WARN_P2P_NAT),
+             configP2pPort);
 
     f32 textHeight = 32 * 0.8125f * warningLines + 8;
 

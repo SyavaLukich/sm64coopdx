@@ -201,6 +201,10 @@ unsigned int configAmountOfPlayers                = MAX_PLAYERS;
 bool         configBubbleDeath                    = true;
 unsigned int configP2pPort                        = DEFAULT_PORT;
 char         configP2pPublicIp[MAX_CONFIG_STRING]   = "";
+char         configP2pRelay[MAX_CONFIG_STRING]      = "";
+char         configP2pRoom[MAX_CONFIG_STRING]       = "";
+unsigned int configP2pUpnp                        = 1;
+char         configLastInvite[MAX_CONFIG_STRING]    = "";
 unsigned int configHostSaveSlot                   = 1;
 char         configJoinIp[MAX_CONFIG_STRING]      = "";
 unsigned int configJoinPort                       = DEFAULT_PORT;
@@ -358,6 +362,10 @@ static const struct ConfigOption options[] = {
     {.name = "bubble_death",                   .type = CONFIG_TYPE_BOOL,   .boolValue   = &configBubbleDeath},
     {.name = "p2p_port",                       .type = CONFIG_TYPE_UINT,   .uintValue   = &configP2pPort},
     {.name = "p2p_public_ip",                  .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configP2pPublicIp, .maxStringLength = MAX_CONFIG_STRING},
+    {.name = "p2p_relay",                      .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configP2pRelay, .maxStringLength = MAX_CONFIG_STRING},
+    {.name = "p2p_room",                       .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configP2pRoom, .maxStringLength = MAX_CONFIG_STRING},
+    {.name = "p2p_upnp",                       .type = CONFIG_TYPE_UINT,   .uintValue   = &configP2pUpnp},
+    {.name = "coop_last_invite",               .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configLastInvite, .maxStringLength = MAX_CONFIG_STRING},
     {.name = "coop_host_save_slot",            .type = CONFIG_TYPE_UINT,   .uintValue   = &configHostSaveSlot},
     {.name = "coop_join_ip",                   .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configJoinIp, .maxStringLength = MAX_CONFIG_STRING},
     {.name = "coop_join_port",                 .type = CONFIG_TYPE_UINT,   .uintValue   = &configJoinPort},

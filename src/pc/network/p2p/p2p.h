@@ -4,6 +4,7 @@
 #include <PR/ultratypes.h>
 #include <stdbool.h>
 #include "../network.h"
+#include "natdetect.h"
 
 /* P2P-транспорт (NS_P2P): полносеточный UDP с hole-punching'ом.
  * См. docs/p2p_plan.md (§2.3, фаза 2 в §3).
@@ -61,5 +62,17 @@ bool p2p_is_punched(u8 localIndex);
 u8 p2p_local_index_from_endpoint(const void* addr);
 /* Явно привязать endpoint к слоту (фаза 4: из NETWORK_PLAYERS/PEER_JOINED). */
 void p2p_set_peer_endpoint(u8 localIndex, const void* addr);
+
+/* --- Обнаружение NAT, реле и резерв через хоста (фаза 9) --- */
+
+/* Запустить обнаружение NAT (STUN/UPnP/IPv6), если ещё не запускалось
+ * для текущего порта. Вызывается из панели хоста перед предупреждением
+ * и из initialize() хоста. */
+void p2p_nat_ensure_detected(void);
+/* Обнаруженный публичный endpoint для инвайта строкой "IP:port"
+ * (IPv6 — в скобках) или NULL, если не обнаружен. Статический буфер. */
+const char* p2p_detected_endpoint(void);
+/* Активно ли реле (конфиг задан; слот может быть ещё не получен). */
+bool p2p_relay_active(void);
 
 #endif

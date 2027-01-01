@@ -32,6 +32,8 @@ struct CLIOptions {
     bool skipUpdateCheck;
     bool noDiscord;
     char p2pPublicIp[IP_MAX_LEN];
+    char p2pRelay[MAX_CONFIG_STRING];
+    char p2pRoom[MAX_CONFIG_STRING];
     bool disableMods;
     int enabledModsCount;
     char** enableMods;
