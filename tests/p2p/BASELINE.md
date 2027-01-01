@@ -692,3 +692,26 @@ make больше никогда не перегенерирует (новее �
 CTL — все смещения внутри alloc; embedded CTL в exe байт-в-байт == файлу;
 AVX-скан чист. Версии: v1 5dcf02f (AVX512), v2 cbccc64 (AVX512),
 v3 04400d7 (пустой ctl -> краш в patch_audio_bank), v4 bfe7074 (фикс).
+
+## Фаза 9. NAT-детект, резерв через хоста, релей, invite UX (коммит d3c0680)
+
+- `src/pc/network/p2p/natdetect.{h,c}`: STUN (RFC 5389) проба на главном
+  сокете — ВАЖНО: только `MSG_PEEK`, потребляется только свой ответ по
+  transaction ID (первая версия без PEEK ела игровые JOIN/PUNCH — harness_p2p
+  падал 13/6, после фикса PASS 13/13). Классификация PUBLIC/FORWARDED/MAPPED/
+  IPV6/CGNAT (CGNAT = mapped в 100.64/10, 10/8, 172.16/12, 192.168/16),
+  UPnP IGD за гейтом `allowUpnp` (конфиг `p2p_upnp`).
+- Конверты в `p2p.c`: relay `0xF2`, через хоста `0xFE` (включается после
+  120 кадров без punch). Relay-протокол: `[room u32 LE][type]`, типы
+  JOIN_ROOM=1 ASSIGN=2 DATA=3 FROM=4; room = djb2-хеш кода (`p2p_room_hash`,
+  обязан совпадать с релеем).
+- `tools/p2p_relay.c` — standalone-релей (в `tools/Makefile` добавлен,
+  `p2p_relay_LDFLAGS=-lws2_32` на Windows, `-std=gnu99`).
+- Тест natdetect: `tests/p2p/harness_natdetect.c` (был /tmp/nattest, 12/12).
+  Relay-тест: python (комнаты/слоты/broadcast/изоляция) — ALL OK.
+- Windows v5 собиралась восстановленным тулчейном: pip ziglang 0.17.1,
+  `/tmp/winx` пересобран (SDL 2.30.11 cmake cross, GLEW — дедуп повторных
+  определений `__glew*` в сгенерированном glew.c, zlib с CC=обёртка).
+  sdl2-config --cflags ОБЯЗАН содержать и `-I.../include` (для `<SDL2/SDL.h>`
+  из dynos.h), и `-I.../include/SDL2`. Обёртка линковки добавляет
+  `-L/tmp/winx/lib` (без него `-l:libiob.a` не находится вне корня).

@@ -135,6 +135,7 @@ build_and_run harness_mapping   tests/p2p/harness_mapping.c   "$COMMON" "$MAP"
 build_and_run harness_reliable  tests/p2p/harness_reliable.c  "$COMMON" "$REL" "$RW" "$MAP"
 build_and_run harness_ordered   tests/p2p/harness_ordered.c   "$COMMON" "$ORD"
 build_and_run harness_sync_id   tests/p2p/harness_sync_id.c   "$COMMON" "$SYN"
+build_and_run harness_natdetect tests/p2p/harness_natdetect.c src/pc/network/p2p/natdetect.c
 build_and_run harness_p2p       tests/p2p/harness_p2p.c src/pc/network/p2p/p2p.c src/pc/network/p2p/natdetect.c src/pc/network/packets/packet_p2p.c src/pc/network/p2p/socket_linux.c
 build_and_run harness_host_migration tests/p2p/harness_host_migration.c src/pc/network/network_player.c src/pc/network/network_utils.c src/pc/network/packets/packet_read_write.c src/pc/network/packets/packet_reliable.c src/pc/network/packets/packet_peer.c src/pc/network/packets/packet_leaving.c src/pc/network/packets/packet_host_migration.c src/pc/network/packets/packet_p2p.c src/pc/network/p2p/p2p.c src/pc/network/p2p/natdetect.c src/pc/network/p2p/socket_linux.c
 

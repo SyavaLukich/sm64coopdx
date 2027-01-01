@@ -59,6 +59,12 @@ extract_data_for_mio_SOURCES := extract_data_for_mio.c
 
 skyconv_SOURCES := skyconv.c n64graphics.c utils.c
 
+p2p_relay_SOURCES := p2p_relay.c
+p2p_relay_CFLAGS := -std=gnu99
+ifeq ($(HOST_OS),Windows)
+p2p_relay_LDFLAGS := -lws2_32
+endif
+
 all-except-recomp: $(LIBAUDIOFILE) $(BUILD_PROGRAMS)
 
 all: all-except-recomp
